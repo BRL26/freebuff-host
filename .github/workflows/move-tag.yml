@@ -15,19 +15,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Point v2.0.2 at the 2.0.2 source commit
+        with:
+          fetch-depth: 0
+      - name: Create v2.0.2 tag at the 2.0.2 source commit
         run: |
           set +e
           git config user.name "Freebuff Sync"
           git config user.email "noreply@freebuff.com"
-          git tag -f v2.0.2 8adb75c0f8d96b838e08e36f296f4e194927b963
-          git push origin :refs/tags/v2.0.2 2>&1 | tee /tmp/del.log
-          st1=${PIPESTATUS[0]}
-          git push origin refs/tags/v2.0.2 2>&1 | tee /tmp/add.log
-          st2=${PIPESTATUS[0]}
-          echo "delete=$st1 add=$st2"
-          if [ "$st1" -ne 0 ] || [ "$st2" -ne 0 ]; then
-            tail -n 5 /tmp/del.log /tmp/add.log | cut -c1-1000 | sed 's/^/::error title=tag::/'
+          SRC=8adb75c0f8d96b838e08e36f296f4e194927b963
+          git rev-parse --verify "$SRC^{commit}" > /tmp/tag.log 2>&1
+          st0=$?
+          git tag -f v2.0.2 "$SRC" >> /tmp/tag.log 2>&1
+          st1=$?
+          git push origin refs/tags/v2.0.2 >> /tmp/tag.log 2>&1
+          st2=$?
+          echo "rev=$st0 tag=$st1 push=$st2"
+          if [ "$st0" -ne 0 ] || [ "$st1" -ne 0 ] || [ "$st2" -ne 0 ]; then
+            tail -n 8 /tmp/tag.log | cut -c1-1000 | sed 's/^/::error title=tag::/'
             exit 1
           fi
       - name: Remove this workflow
