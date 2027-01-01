@@ -36,7 +36,8 @@ export async function createTestApp({
   env: extraEnv = {},
   installFreebuff = true,
   root: existingRoot = null,
-  onShutdown = undefined
+  onShutdown = undefined,
+  updateChecker = undefined
 } = {}) {
   const root = existingRoot || makeTempRoot();
   const fakebin = path.join(root, 'fakebin');
@@ -85,7 +86,7 @@ export async function createTestApp({
     ...extraEnv
   };
 
-  const app = createApp({ env, dataDir, persistPointer: false, onShutdown });
+  const app = createApp({ env, dataDir, persistPointer: false, onShutdown, updateChecker });
   await new Promise((resolve, reject) => {
     app.server.once('error', reject);
     app.server.listen(0, '127.0.0.1', resolve);

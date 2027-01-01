@@ -5,3 +5,18 @@
 *.log
 node_modules/
 .DS_Store
+
+# Downloaded build inputs and generated Android assets
+.cache/
+android/app/src/main/assets/app/
+android/app/src/main/assets/container/
+android/app/src/main/assets/node/
+android/app/src/main/assets/proot/
+
+# Android build output and signing keys
+build/
+dist/
+android/keystore/
+*.apk
+*.aab
+*.idsig

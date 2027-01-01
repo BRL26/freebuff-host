@@ -6,13 +6,15 @@ import { resolveUserPath } from './util.js';
 
 const SHARED_STORAGE_RE = /^\/(storage|sdcard|mnt\/sdcard|mnt\/media_rw|mnt\/expand|mnt\/runtime)(\/|$)/;
 
-export function sharedStorageWarning(p) {
+export function sharedStorageWarning(p, { appMode = false } = {}) {
+  // In the Android app, shared phone storage is the normal place for the data folder.
+  if (appMode) return null;
   return SHARED_STORAGE_RE.test(p)
     ? 'This is shared phone storage. Freebuff needs normal Linux file permissions. Use a folder inside the Termux home folder instead.'
     : null;
 }
 
-export function listDirs(targetPath, { home = '', limit = 500 } = {}) {
+export function listDirs(targetPath, { home = '', limit = 500, appMode = false } = {}) {
   const resolved = resolveUserPath(targetPath, home);
   if (!resolved) return { error: 'No folder given.' };
   let real;
@@ -62,7 +64,7 @@ export function listDirs(targetPath, { home = '', limit = 500 } = {}) {
     dirs: names.slice(0, limit).map((name) => ({ name, path: path.join(real, name) })),
     truncated: names.length > limit,
     writable,
-    warning: sharedStorageWarning(real)
+    warning: sharedStorageWarning(real, { appMode })
   };
 }
 

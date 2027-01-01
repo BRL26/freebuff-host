@@ -7,6 +7,7 @@
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import {
+  APP_STATE_DIR,
   CONTAINER_DATA_PATH,
   DISPLAY_NUM,
   FREEBUFF_BIN,
@@ -51,16 +52,29 @@ export function x11vncScript(display, port) {
   return `exec x11vnc -display :${display} -localhost -forever -shared -rfbport ${port}\n`;
 }
 
-export function freebuffScript({ display, dataDir, freebuffBin = FREEBUFF_BIN, freebuffDesktop = FREEBUFF_DESKTOP }) {
-  // All Freebuff data (config, cache, data) goes into the chosen data folder.
+export function freebuffScript({ display, dataDir, stateDir = '', freebuffBin = FREEBUFF_BIN, freebuffDesktop = FREEBUFF_DESKTOP }) {
+  // Freebuff data (HOME, cache, downloads, local data) goes into the chosen data folder.
+  // In the Android app (stateDir set) Electron's profile and the Freebuff state file are kept
+  // on a POSIX filesystem: Android shared storage has no symlinks or file locks, which Electron
+  // needs for its single-instance lock. They live in app storage and survive app updates.
+  const home = `${dataDir}/home`;
+  const envBlock = stateDir
+    ? `export HOME=${shq(home)}
+export XDG_CONFIG_HOME=${shq(`${stateDir}/config`)}
+export XDG_CACHE_HOME=${shq(`${stateDir}/cache`)}
+export XDG_DATA_HOME=${shq(`${home}/.local/share`)}
+export XDG_RUNTIME_DIR=/tmp/xdg
+export FREEBUFF_DESKTOP_STATE_PATH=${shq(`${stateDir}/profile/state.json`)}
+mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR" "$(dirname "$FREEBUFF_DESKTOP_STATE_PATH")"`
+    : `export HOME=${shq(home)}
+export XDG_CONFIG_HOME=${shq(`${home}/.config`)}
+export XDG_CACHE_HOME=${shq(`${home}/.cache`)}
+export XDG_DATA_HOME=${shq(`${home}/.local/share`)}
+export XDG_RUNTIME_DIR=${shq(`${dataDir}/run/xdg`)}
+mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR"`;
   return `export DISPLAY=:${display}
 export ELECTRON_DISABLE_SANDBOX=1
-export HOME=${shq(`${dataDir}/home`)}
-export XDG_CONFIG_HOME=${shq(`${dataDir}/home/.config`)}
-export XDG_CACHE_HOME=${shq(`${dataDir}/home/.cache`)}
-export XDG_DATA_HOME=${shq(`${dataDir}/home/.local/share`)}
-export XDG_RUNTIME_DIR=${shq(`${dataDir}/run/xdg`)}
-mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR"
+${envBlock}
 chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
 unset DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_PID
 APP=${shq(freebuffBin)}
@@ -177,8 +191,9 @@ export class HostController extends EventEmitter {
       const setup = await this.setup.ensure();
       if (!setup.ready) throw new Error(setup.error || 'Setup is not complete.');
 
+      // The app and Termux modes run in a container with its own /tmp, so display :1 is always free.
       const display =
-        this.platform.containerMode === 'proot' ? DISPLAY_NUM : await this._pickHostDisplay();
+        this.platform.containerMode === 'proot' || this.platform.appMode ? DISPLAY_NUM : await this._pickHostDisplay();
       this.display = display;
 
       const disp = this.runner.spawnService({
@@ -200,6 +215,7 @@ export class HostController extends EventEmitter {
         script: freebuffScript({
           display,
           dataDir: this._linuxData,
+          stateDir: this.platform.appMode ? APP_STATE_DIR : '',
           freebuffBin: this.freebuffBin,
           freebuffDesktop: this.freebuffDesktop
         })

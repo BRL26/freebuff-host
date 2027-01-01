@@ -43,7 +43,8 @@ export class Setup {
 
   _stepIds() {
     const ids = [];
-    if (this.platform.isAndroid) ids.push('proot', 'debian');
+    if (this.platform.appMode) ids.push('debian');
+    else if (this.platform.isAndroid) ids.push('proot', 'debian');
     ids.push('deps', 'app');
     return ids;
   }
@@ -102,7 +103,10 @@ export class Setup {
   // Run all checks silently and update this.steps.
   async _refresh() {
     const results = {};
-    if (this.platform.isAndroid) {
+    if (this.platform.appMode) {
+      // The app ships its own Debian rootfs, so the container is always present.
+      results.debian = { ok: true, detail: 'Bundled with the app' };
+    } else if (this.platform.isAndroid) {
       const proot = whichSync('proot-distro', this.env);
       results.proot = proot
         ? { ok: true, detail: 'Installed' }
@@ -113,7 +117,7 @@ export class Setup {
         : { ok: false, detail: results.proot.ok ? 'Not installed yet' : 'Needs proot-distro first' };
     }
 
-    const containerReady = !this.platform.isAndroid || results.debian.ok;
+    const containerReady = this.platform.appMode || !this.platform.isAndroid || results.debian.ok;
     if (containerReady) {
       const script = [
         ...REQUIRED_TOOLS.map(
@@ -287,6 +291,9 @@ ${this._privPrefixBlock()}
 $RUN apt-get update
 $RUN apt-get install -y wget ca-certificates xvfb x11vnc dbus-x11 libgbm1 libnss3
 $RUN apt-get install -y libasound2t64 || $RUN apt-get install -y libasound2
+# D-Bus needs a machine id inside the container.
+$RUN mkdir -p /var/lib/dbus 2>/dev/null || true
+$RUN sh -c 'if [ ! -s /etc/machine-id ] && command -v dbus-uuidgen >/dev/null 2>&1; then dbus-uuidgen --ensure=/etc/machine-id >/dev/null 2>&1 || true; fi; if [ -s /etc/machine-id ] && [ ! -s /var/lib/dbus/machine-id ]; then cp /etc/machine-id /var/lib/dbus/machine-id 2>/dev/null || true; fi' || true
 echo "Desktop tools installed."
 `;
   }

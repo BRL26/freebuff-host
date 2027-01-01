@@ -10,6 +10,7 @@ const S = {
   vncOpen: false,
   lastVncRunning: false,
   autoChecked: false,
+  updateChecked: false,
   chipsKey: '',
   entriesCount: 0,
   history: loadHistory(),
@@ -94,6 +95,7 @@ function connect() {
     resetConsole(data.entries || []);
     renderAll();
     maybeAutoCheck();
+    checkUpdate();
   });
   es.addEventListener('state', (event) => {
     S.state = JSON.parse(event.data);
@@ -135,9 +137,13 @@ function renderHeader() {
   const st = S.state;
   $('platformLine').textContent = `${st.platform.envLabel} · Freebuff ${st.app.freebuffVersion}`;
   $('platformChip').hidden = false;
-  $('platformChipText').textContent = st.platform.isAndroid
-    ? 'Android · proot Debian'
-    : `Linux host · ${st.platform.arch}`;
+  $('platformChipText').textContent = st.platform.appMode
+    ? 'Android app · Debian'
+    : st.platform.isAndroid
+      ? 'Android · proot Debian'
+      : `Linux host · ${st.platform.arch}`;
+  const newTab = $('vncNewTab');
+  if (newTab) newTab.hidden = Boolean(st.platform.appMode);
   const rc = $('rootChip');
   rc.hidden = false;
   if (st.platform.isAndroid) {
@@ -322,19 +328,24 @@ function updatePrompt() {
   badge.textContent = target.toUpperCase();
   badge.dataset.target = target;
   const isAndroid = st.platform.isAndroid;
+  const appMode = Boolean(st.platform.appMode);
   $('cmdInput').placeholder =
     target === 'android'
       ? isAndroid
-        ? 'Run a command on Android (Termux user shell)…'
+        ? appMode
+          ? 'Run a command on the Android side (app user)…'
+          : 'Run a command on Android (Termux user shell)…'
         : 'The android target is not available on this host'
       : isAndroid
-        ? 'Run a command in Linux (Debian container)…'
+        ? appMode
+          ? 'Run a command in the built-in Debian container…'
+          : 'Run a command in Linux (Debian container)…'
         : 'Run a command in Linux…';
 }
 
 function renderChips() {
   const st = S.state;
-  const key = st.platform.isAndroid ? 'android' : 'linux';
+  const key = st.platform.appMode ? 'app' : st.platform.isAndroid ? 'android' : 'linux';
   if (S.chipsKey === key) return;
   S.chipsKey = key;
   const chips = st.platform.isAndroid
@@ -484,6 +495,24 @@ function maybeAutoCheck() {
   if (S.state.setup.checkedAt === null && !S.state.setup.running) {
     S.autoChecked = true;
     doCheckSetup(true);
+  }
+}
+
+async function checkUpdate() {
+  if (S.updateChecked) return;
+  S.updateChecked = true;
+  try {
+    const res = await fetch('/api/update');
+    const data = await res.json();
+    if (data && data.ok && data.hasUpdate && data.url) {
+      const chip = $('updateChip');
+      chip.href = data.url;
+      $('updateChipText').textContent = `Update v${data.latest}`;
+      chip.title = `Version ${data.latest} is available. Open the release page to download it.`;
+      chip.hidden = false;
+    }
+  } catch {
+    // An update check is optional; stay quiet when offline.
   }
 }
 

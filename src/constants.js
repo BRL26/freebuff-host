@@ -1,7 +1,9 @@
 // Shared constants for Freebuff Host.
 
 export const APP_NAME = 'Freebuff Host';
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '2.0.0';
+// GitHub repository that holds the app releases (used by the update check).
+export const RELEASE_REPO = 'BRL26/freebuff-host';
 
 // Freebuff desktop build used by the tutorial.
 export const FREEBUFF_VERSION = '0.0.212';
@@ -34,6 +36,8 @@ export const VNC_BASE_PORT = 5900;
 
 // Paths inside the Linux environment.
 export const FREEBUFF_BIN = '/opt/Freebuff/freebuff';
+// POSIX state folder bound into the app's container (Electron profile and lock files).
+export const APP_STATE_DIR = '/opt/freebuff-state';
 export const FREEBUFF_DESKTOP = '/usr/share/applications/freebuff.desktop';
 
 // Local app defaults.

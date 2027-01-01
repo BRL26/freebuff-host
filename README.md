@@ -1,114 +1,129 @@
 # Freebuff Host
 
-A small local web panel that runs the Freebuff desktop GUI for you. It works on Android (Termux + a Debian `proot-distro` container) and on a normal Linux PC (native), and bundles its own VNC viewer so you do not need a separate VNC app.
+An installable Android app (APK) that runs the Freebuff desktop GUI tutorial on your phone **without Termux, without proot-distro and without any other installed app**. Everything it needs is bundled inside the APK:
 
-What it does:
+- a Debian **trixie** arm64 container (unpacked on first start into the app's own storage),
+- **proot** (Termux build) to run the container,
+- **Node.js 20** to run the local control panel and server,
+- **Freebuff Desktop 0.0.212** is downloaded and installed into the container by the setup step (internet needed once),
+- the control panel UI with a **built-in VNC viewer**, live console and command runner.
 
-- **Host on/off** – one switch starts the virtual display (Xvfb), Freebuff (`dbus-launch … --no-sandbox --disable-gpu --disable-dev-shm-usage`) and the VNC server (x11vnc). Switching off stops all of them cleanly.
-- **VNC on/off** – sits under the host switch. Off keeps the host running without x11vnc; the host remembers the choice.
-- **Built-in VNC viewer** – "Open VNC viewer" opens the desktop inside the panel (mouse, touch, keyboard, sticky Ctrl/Alt/Super, fit, reconnect). NoVNC or any other VNC app is not needed.
-- **Console** – live logs from the host, setup and commands, plus a command line to run your own commands.
-- **Setup card** – checks and installs `proot-distro`, Debian, Xvfb/x11vnc/dbus and the Freebuff `.deb` (matching your CPU: arm64 or amd64). Turning the host on runs any missing step automatically.
-- **Data folder** – everything (settings, logs, downloaded `.deb`, Freebuff `HOME`, XDG folders) lives in a folder you choose. Nothing is stored in app data.
-- **Light idle footprint** – the server only listens on `127.0.0.1`; no polling when idle. "Quit app" or Ctrl+C stops the host and exits.
+The app is reached through the **Freebuff Host** launcher icon. It opens the local panel (`http://127.0.0.1:<port>/`) in a bundled WebView; the panel server runs inside the container.
 
-## Requirements
+## Install
 
-- **Android:** Termux with Node.js 18 or newer (`pkg install nodejs-lts`). Root is optional; setup uses `pkg` as your normal Termux user, and `su` only when you type it yourself.
-- **Linux PC:** Node.js 18 or newer. System package installs use root or `sudo -n` when needed.
+1. Download `freebuff-host-2.0.0.apk` from the [latest release](https://github.com/BRL26/freebuff-host/releases/latest).
+2. Open the file on an **arm64** phone (Android 8.0 / API 26 or newer). Allow "install unknown apps" for your file manager or browser if Android asks.
+3. Start **Freebuff Host**.
+4. Grant **All files access** (Android 11+) or storage permission (Android 8–10). The app keeps its data in `/storage/emulated/0/FreebuffHost` or any folder you pick, not in app data.
 
-No npm packages are needed. The app only uses Node built-ins and files from this folder.
+About 2 GB of free phone storage is needed: the unpacked Debian container, Node and the Freebuff install (downloaded `.deb` is cached in the data folder).
 
-## Start
+## First start
 
-```sh
-node server.js
-# or: npm start
-# or: ./server.js
-```
+1. The app unpacks the bundled Debian container and Node runtime from the APK (only the first time, and again after an app update that ships a newer container). A progress screen shows the status.
+2. The panel opens. Press **Check setup** (or run setup) to install the desktop tools (`Xvfb`, `x11vnc`, `dbus-x11`, `wget`, `ca-certificates`, Electron libraries) and Freebuff Desktop inside the container.
+3. Switch the **Host** on. Under it, **VNC** can be switched on or off separately.
+4. Open the **VNC** tab (or the viewer area) to see and control the Freebuff window. Touch and mouse, scrolling, Ctrl/Alt/Super, right-click, fit and reconnect are built into the viewer.
 
-Then open the printed address (default `http://127.0.0.1:8787/`). To reach it from a phone browser, keep the default bind address `127.0.0.1` and use your usual port forward, or pass `--host 0.0.0.0` and remember that anyone on that network could reach the panel (commands run with your user).
+The panel's **Quit app** button stops Freebuff, the container and the local server cleanly. The Android notification also has a **Quit** action. Closing Freebuff Host from the recent apps list stops the host.
 
-Options:
+## Modes
 
-| Option | Env | Meaning |
-| --- | --- | --- |
-| `--port <n>` | `PORT` | Panel port (default `8787`; if busy, the next free port is used unless `--port` is given) |
-| `--host <addr>` | `FBH_HOST` | Bind address (default `127.0.0.1`) |
-| `--data-dir <path>` | `FBH_DATA_DIR` | Data folder for this run (not saved) |
-| `--help` | | Usage text |
-
-Other env vars: `FBH_FORCE_ANDROID=1|0` forces the mode, `FBH_FREEBUFF_BIN` / `FBH_FREEBUFF_DESKTOP` override where Freebuff is installed, and `FBH_EXTRA_ORIGINS` adds allowed browser origins (comma separated, for example `https://my-panel.example`). Set `FBH_EXTRA_ORIGINS` when you open the panel through a tunnel or reverse proxy that rewrites the `Host` header — the VNC viewer's WebSocket needs it. Requests from other websites are rejected.
-
-## Console commands
-
-The command box runs commands and shows their output and exit code in the console.
-
-- Plain commands, or `linux <command>`, run in **Linux**: inside the Debian container on Android (through `proot-distro login debian --bind <data>:/var/lib/freebuff-host-data`), or directly on a Linux host. In both cases the command starts in the shared data folder.
-- `android <command>` runs on the **Android host** in a normal Termux user shell — the same as typing in Termux. It does not switch to root by itself:
-  - `android whoami` → your Termux user (for example `u0_a414`)
-  - `android su -c whoami` → `root` (when root is available)
-- Long-running commands can run at the same time; use the clear button to tidy the console. Logs are also written to `<data>/logs/host.log`.
-
-## Setup details
-
-Setup checks four steps on Android (two on Linux):
-
-1. `proot-distro` in Termux: `pkg update -y && pkg install -y proot-distro`
-2. Debian container: `proot-distro install debian`
-3. Desktop tools in Debian: `wget ca-certificates xvfb x11vnc dbus-x11 libgbm1 libnss3 libasound2t64` (falls back to `libasound2`)
-4. Freebuff desktop `.deb` from the Freebuff GitHub release, downloaded into `<data>/downloads/` and installed with `apt-get install -y <file>`
-
-On Android, steps 1–2 run as the Termux user; steps 3–4 run inside the container, where you are root. On a Linux PC, steps 3–4 are prefixed with `sudo -n env DEBIAN_FRONTEND=noninteractive`. Setup is only checked when you press **Check** or when the host turns on — the server does no probing at startup.
+- **Host on/off** – starts/stops the virtual display (`Xvfb :1 1280x800x24`), Freebuff (`dbus-launch /opt/Freebuff/freebuff --no-sandbox --disable-gpu --disable-dev-shm-usage`) and the VNC server.
+- **VNC on/off** – only available while the host is on. When on, `x11vnc` listens on localhost and the server proxies VNC to the built-in viewer through `/websockify`. Nothing is exposed to the network beyond `127.0.0.1`.
+- **Console** – shows live logs from the system, display, app, VNC, setup and console, and runs commands:
+  - plain commands or `linux <command>` run **inside the Debian container** (fake root, `cwd` = data folder),
+  - `android <command>` runs on the **Android side** as the normal app user through the app's local bridge. Nothing is rooted automatically. If your phone has root and you want it, type it yourself, for example `android su -c whoami`.
 
 ## Data folder
 
-Default: `~/FreebuffHost` (the folder is picked in the panel; the app folder keeps only a `.data-dir.json` pointer, unless `FBH_DATA_DIR` or `--data-dir` is used).
+Everything user-visible lives in a folder you choose (default `/storage/emulated/0/FreebuffHost`). Change it in the panel while the host is off.
 
 ```
-<data>/
-  settings.json     VNC preference
-  logs/host.log     console log (rotates at 2 MB)
-  downloads/        Freebuff .deb
-  home/             Freebuff HOME, XDG_CONFIG_HOME, XDG_CACHE_HOME, XDG_DATA_HOME
-  run/              XDG_RUNTIME_DIR
+FreebuffHost/
+  logs/          host.log (console log)
+  downloads/     Freebuff-0.0.212-linux-arm64.deb (cached installer)
+  home/          Freebuff HOME: shell/user files, .local/share, ...
+  run/           runtime marker folders
+  settings.json  panel settings
 ```
 
-On Android the same folder is bind-mounted into the Debian container at `/var/lib/freebuff-host-data`, so Freebuff and console commands inside the container see the same files. Phone shared storage (`/sdcard`, `/storage/...`) is allowed but the panel warns that it is slow and has permission limits. Change the folder while the host is off.
+Why some state is in app storage: Freebuff is an Electron app and takes a single-instance lock using symlinks and file locks. Android shared storage (`/sdcard`, `/storage/emulated/0`) is emulated and cannot store symlinks or Unix sockets, so Electron's profile (`XDG_CONFIG_HOME`), its runtime folder (`/tmp/xdg` inside the container) and Freebuff's profile (`FREEBUFF_DESKTOP_STATE_PATH`) are kept in the app's private state folder. That folder is not wiped on app updates, so sign-in and settings survive updates. App-private storage also holds the bundled container, Node, proot and the app server (re-created from the APK when needed).
 
-## VNC viewer
+## Updates
 
-VNC runs bundled inside the panel: the server opens x11vnc on `127.0.0.1:<port starting at 5900>` and proxies it to the browser through `/websockify`. The viewer (`/vnc`) supports touch and mouse, scroll, Ctrl/Alt/Super sticky keys, Right-click, Fit and Reconnect. Because x11vnc and the proxy are both local, nothing is exposed to the network beyond the panel itself. When VNC is off, `/websockify` returns 503 and the viewer cannot connect.
+The app checks GitHub once per session (`/api/update`) and shows an **Update vX.Y.Z** chip in the header when a newer release exists. Tapping it opens the release page in your browser.
 
-## Stopping
+To update, install the newer APK over the old one. Android only accepts the update when both APKs are signed with the same key:
 
-- **Quit app** in the panel calls `/api/shutdown`: the host stops, all child processes are stopped, and the server exits.
-- Ctrl+C / `SIGTERM` / `SIGHUP` in the terminal do the same.
-- Closing the browser tab does not stop the server; the panel reconnects when you open it again.
+- The release APK is signed with the `freebuffhost` key. Keep the keystore file safe (`android/keystore/freebuff-host.jks`, password `freebuffhost`, alias `freebuffhost`). The release workflow/future builds need it. It is gitignored and must not be published; if you lose it, existing installs cannot be updated and must be uninstalled first.
+- After an app update, the bundled container is re-unpacked only when its version marker changed (`ROOTFS_VERSION` in `Container.java`). The data folder is never touched.
+- If the container was re-unpacked, run setup again from the panel (tools and Freebuff live inside the container).
+
+## Build from source
+
+Requirements: Linux x86_64/arm64 with `bash`, `curl`, `xz`, `gzip`, `zip`, `tar`, `sha256sum`; JDK 17; Android SDK with `platforms/android-34` and `build-tools/34.0.0`.
+
+```bash
+# 1. Fetch and verify the bundled files (Debian rootfs, Node, proot tools) and copy the server.
+#    Pinned URLs + SHA-256 in the script; cached in .cache/android-assets.
+bash scripts/fetch-android-assets.sh
+
+# 2. Compile, link, align, sign.
+JAVA_HOME=/path/to/jdk ANDROID_HOME=/path/to/android-sdk bash scripts/build-apk.sh
+# -> dist/freebuff-host-2.0.0.apk (versionName from package.json, versionCode = 2*10000+...)
+```
+
+`npm run apk` runs `scripts/build-apk.sh`. The signing keystore is created on the first build (`FBH_KEYSTORE`, `FBH_KEY_ALIAS`, `FBH_KEY_PASS` override defaults). Build outputs, downloaded assets and the keystore are gitignored.
+
+## Development and tests
+
+The Node server and panel also run on a normal Linux host:
+
+```bash
+node server.js                  # desktop/Linux host mode (uses host tools, no container)
+node server.js --port 8787 --data-dir /tmp/fbh-data
+npm test                        # 41 tests: server, panel, host lifecycle, proot mode, app mode
+```
+
+App-mode environment (set by the Android container launcher): `FBH_APP=1`, `FBH_BRIDGE_URL`, `FBH_BRIDGE_TOKEN`, `FBH_SU_AVAILABLE`, `FBH_APP_VERSION`.
 
 ## Project layout
 
 ```
-server.js            entry point (args, port fallback, signals)
-src/app.js           HTTP server, state snapshot, SSE, API, static files
-src/host.js          host lifecycle: Xvfb, Freebuff, x11vnc
-src/setup.js         setup checks and install scripts
-src/runner.js        command parsing, proot/bash spawning, process groups
-src/vncproxy.js      WebSocket to TCP proxy for x11vnc
-src/fsbrowse.js      folder listing and creation for the data picker
-src/platform.js      Android/Termux vs Linux detection
-src/store.js         data folder, settings, pointer file
-src/logbus.js        console ring buffer, SSE source, log file
-public/              panel UI (index.html, app.js, styles.css) and VNC viewer (vnc.*)
-test/                unit, host, android and server tests with fake binaries
+android/app/src/main/
+  AndroidManifest.xml          package com.brl26.freebuffhost, targetSdk 28, minSdk 26
+  java/com/brl26/freebuffhost/
+    MainActivity.java          WebView + status/permission/error screens
+    HostService.java           foreground service: prepare, start proot, stop cleanly
+    Container.java             unpack/verify assets, runtime config (DNS, /proc, apt), proot args
+    TarGzExtractor.java        pure-Java tar.gz extractor (symlinks, modes, PAX/GNU long names)
+    AndroidBridge.java         localhost token HTTP bridge for `android <command>`
+    AppState.java              shared state + log tail for the UI
+  res/                         theme, colors, vector icons
+scripts/
+  fetch-android-assets.sh      verified downloads + asset layout
+  build-apk.sh                 aapt2 + javac + d8 + zipalign + apksigner
+server.js                      entry point (CLI)
+src/
+  app.js                       HTTP server, APIs, SSE, static files
+  host.js                      Xvfb, Freebuff and x11vnc lifecycle
+  runner.js                    Linux/Android command runner, bridge client
+  setup.js                     setup check + install steps
+  store.js, fsbrowse.js        data folder, pointer, settings, folder picker
+  vncproxy.js, vncviewer.js    WebSocket-to-VNC proxy and viewer helpers
+  update.js                    GitHub release update check
+  platform.js, constants.js, logbus.js, util.js
+public/                        panel UI, VNC viewer (vanilla HTML/CSS/JS, no dependencies)
+test/                          node:test suites and fake binaries
 ```
 
-## Tests
+## Limits and notes
 
-```sh
-npm test
-```
-
-The suite runs fully offline with fake `Xvfb`, `x11vnc` (a tiny RFB server), `dbus-launch`, `freebuff`, `proot-distro`, `pkg`, `apt-get`, `wget`, `sudo` and `su` binaries placed first on `PATH`. It covers command routing, setup scripts, host on/off, crashes, kill escalation, the real WebSocket RFB handshake through the proxy, console streaming, the data picker, Android/proot flows and the real server process (signals, shutdown, port fallback).
-
-Limits: the test doubles emulate Android and the proot container, so real Termux, a real Debian rootfs and real Xvfb/x11vnc/Freebuff were not executed in the build environment. Those need a check on a real device.
+- **arm64 phones only** (the bundled Debian, Node, proot and Freebuff are arm64). x86_64 emulators cannot run the bundled container.
+- `proot` is user-space emulation, not real root or a VM. `su` is never called automatically; `android su ...` only works if your phone is rooted and grants it.
+- Freebuff runs with `--no-sandbox --disable-gpu --disable-dev-shm-usage` in a 1280x800 virtual display, matching the tutorial. Audio is not set up.
+- Setup and updates of Freebuff inside the container need internet access. The panel and VNC only listen on `127.0.0.1`.
+- The container rootfs comes from the Termux `proot-distro` Debian trixie arm64 build; proot/loader/libraries come from Termux packages; Node.js is the official linux-arm64 build. All are fetched and hash-checked by `scripts/fetch-android-assets.sh`.
+- Version 1.x of this project targeted Termux + proot-distro and was a Node/panel package only. Version 2.0.0 is the self-contained Android app.

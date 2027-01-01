@@ -134,6 +134,8 @@ button:disabled { cursor: not-allowed; }
 .chip svg { width: 14px; height: 14px; opacity: 0.85; }
 .chip-muted { color: var(--muted); }
 .chip-muted.ready { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.28); background: rgba(52, 211, 153, 0.08); }
+.chip-update { color: #fde68a; border-color: rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.08); text-decoration: none; cursor: pointer; }
+.chip-update:hover { color: #fef3c7; border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.14); }
 .chip-live .dot { background: var(--faint); }
 .chip-live[data-on="true"] { color: #bbf7d0; border-color: rgba(52, 211, 153, 0.3); background: rgba(52, 211, 153, 0.08); }
 .chip-live[data-on="true"] .dot { background: var(--green); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2); animation: pulse 2.2s ease-in-out infinite; }

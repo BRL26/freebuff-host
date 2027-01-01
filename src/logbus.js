@@ -25,7 +25,12 @@ export class LogBus extends EventEmitter {
       try {
         if (fs.statSync(file).size > MAX_FILE_BYTES) fs.renameSync(file, `${file}.1`);
       } catch {
-        // File does not exist yet.
+        // File does not exist yet: create it now so it exists even before the first write.
+        try {
+          fs.closeSync(fs.openSync(file, 'a'));
+        } catch {
+          // Ignore; the write stream below reports errors.
+        }
       }
       this.stream = fs.createWriteStream(file, { flags: 'a' });
       this.stream.on('error', () => {

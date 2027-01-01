@@ -31,6 +31,13 @@ export function writePointer(appDir, dataDir) {
 }
 
 export function defaultDataDir(platform) {
+  // In the app the data folder lives on shared phone storage, not in app data.
+  if (platform.appMode) return `/storage/emulated/0/${DEFAULT_DATA_DIR_NAME}`;
+  return path.join(platform.home, DEFAULT_DATA_DIR_NAME);
+}
+
+// Last-resort folder when the preferred data folder cannot be used.
+export function fallbackDataDir(platform) {
   return path.join(platform.home, DEFAULT_DATA_DIR_NAME);
 }
 

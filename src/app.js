@@ -3,6 +3,7 @@
 
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -18,12 +19,14 @@ import { HostController } from './host.js';
 import {
   DataStore,
   defaultDataDir,
+  fallbackDataDir,
   readPointer,
   testWritableDir,
   writePointer
 } from './store.js';
 import { listDirs, makeDir, sharedStorageWarning } from './fsbrowse.js';
 import { attachVncProxy } from './vncproxy.js';
+import { checkForUpdate } from './update.js';
 import { errorMessage, resolveUserPath, shortenHome } from './util.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -100,12 +103,21 @@ export function createApp(options = {}) {
   else if (env.FBH_DATA_DIR) requestedDir = resolveUserPath(env.FBH_DATA_DIR, platform.home);
   else requestedDir = readPointer(appDir) || defaultDataDir(platform);
 
+  const updateChecker = typeof options.updateChecker === 'function' ? options.updateChecker : checkForUpdate;
+  let updateCache = null;
+
   let store;
   try {
     store = new DataStore(requestedDir);
   } catch (err) {
     dataDirError = `Could not use data folder ${requestedDir}: ${errorMessage(err)}. Using the default folder instead.`;
-    store = new DataStore(defaultDataDir(platform));
+    const fallback = fallbackDataDir(platform);
+    try {
+      store = new DataStore(fallback);
+    } catch {
+      dataDirError = `Could not use a data folder (${errorMessage(err)}). Using a temporary folder instead.`;
+      store = new DataStore(path.join(os.tmpdir(), 'FreebuffHost'));
+    }
   }
   let pointerSaved = true;
   if (persistPointerAllowed) {
@@ -132,9 +144,14 @@ export function createApp(options = {}) {
       app: { name: APP_NAME, version: APP_VERSION, freebuffVersion: FREEBUFF_VERSION },
       platform: {
         isAndroid: platform.isAndroid,
+        appMode: Boolean(platform.appMode),
         containerMode: platform.containerMode,
-        label: platform.isAndroid ? 'Android' : 'Linux',
-        envLabel: platform.isAndroid ? 'Termux + Debian container' : 'Linux host',
+        label: platform.appMode ? 'Android app' : platform.isAndroid ? 'Android' : 'Linux',
+        envLabel: platform.appMode
+          ? 'Android app · built-in Debian container'
+          : platform.isAndroid
+            ? 'Termux + Debian container'
+            : 'Linux host',
         arch: platform.arch,
         isRoot: platform.isRoot,
         rootAvailable: platform.isAndroid ? Boolean(platform.androidSu) : platform.isRoot,
@@ -145,7 +162,7 @@ export function createApp(options = {}) {
       setup: setup.snapshot(),
       dataDir: store.dir,
       dataDirDisplay: shortenHome(store.dir, platform.home),
-      dataDirWarning: sharedStorageWarning(store.dir),
+      dataDirWarning: sharedStorageWarning(store.dir, { appMode: platform.appMode }),
       pointerSaved
     };
   }
@@ -278,6 +295,14 @@ export function createApp(options = {}) {
     if (route === 'GET /api/events') {
       return openSse(req, res);
     }
+    if (route === 'GET /api/update') {
+      if (updateCache && Date.now() - updateCache.at < 5 * 60 * 1000) {
+        return sendJson(res, 200, updateCache.value);
+      }
+      const value = await updateChecker({ current: APP_VERSION });
+      updateCache = { at: Date.now(), value };
+      return sendJson(res, 200, value);
+    }
 
     if (method === 'POST') {
       let body;
@@ -342,7 +367,7 @@ export function createApp(options = {}) {
         if (parsed.target === 'android' && !platform.isAndroid) {
           return sendJson(res, 400, {
             ok: false,
-            error: 'The android target is only available when Freebuff Host runs on Android (Termux).'
+            error: 'The android target is only available when Freebuff Host runs on Android.'
           });
         }
         const started = runner.runUserCommand(parsed);
@@ -352,7 +377,7 @@ export function createApp(options = {}) {
       if (url.pathname === '/api/fs/mkdir') {
         const result = makeDir(body.path || store.dir, body.name, { home: platform.home });
         if (result.error) return sendJson(res, 400, { ok: false, error: result.error });
-        const listing = listDirs(body.path || store.dir, { home: platform.home });
+        const listing = listDirs(body.path || store.dir, { home: platform.home, appMode: platform.appMode });
         return sendJson(res, 200, { ok: true, created: result.path, listing });
       }
 
@@ -403,7 +428,7 @@ export function createApp(options = {}) {
 
     if (route === 'GET /api/fs/list') {
       const target = url.searchParams.get('path') || store.dir;
-      const listing = listDirs(target, { home: platform.home });
+      const listing = listDirs(target, { home: platform.home, appMode: platform.appMode });
       if (listing.error) return sendJson(res, 400, { ok: false, error: listing.error });
       return sendJson(res, 200, { ok: true, ...listing, dataDir: store.dir, home: platform.home });
     }
@@ -453,9 +478,11 @@ export function createApp(options = {}) {
   logbus.log('system', `${APP_NAME} v${APP_VERSION} started.`);
   logbus.log(
     'system',
-    platform.isAndroid
-      ? 'Platform: Android (Termux). Linux commands run in Debian via proot-distro. Use "android <command>" for the Android host.'
-      : 'Platform: Linux host. Commands run on this machine. The "android" target is not available here.'
+    platform.appMode
+      ? 'Platform: Android app. Linux commands run in the built-in Debian container. Use "android <command>" for the Android side.'
+      : platform.isAndroid
+        ? 'Platform: Android (Termux). Linux commands run in Debian via proot-distro. Use "android <command>" for the Android host.'
+        : 'Platform: Linux host. Commands run on this machine. The "android" target is not available here.'
   );
   logbus.log('system', `Data folder: ${store.dir}`);
 

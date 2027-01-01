@@ -7,7 +7,7 @@ const logFile = process.env.FAKE_LOG || '/dev/null';
 const logLine = (line) => fs.appendFileSync(logFile, line + '\n');
 
 logLine(
-  `freebuff pid=${process.pid} args=${JSON.stringify(args)} HOME=${process.env.HOME || ''} XDG_CONFIG_HOME=${process.env.XDG_CONFIG_HOME || ''} XDG_CACHE_HOME=${process.env.XDG_CACHE_HOME || ''} DISPLAY=${process.env.DISPLAY || ''} DBUS=${process.env.DBUS_SESSION_BUS_ADDRESS || ''}`
+  `freebuff pid=${process.pid} args=${JSON.stringify(args)} HOME=${process.env.HOME || ''} XDG_CONFIG_HOME=${process.env.XDG_CONFIG_HOME || ''} XDG_CACHE_HOME=${process.env.XDG_CACHE_HOME || ''} XDG_DATA_HOME=${process.env.XDG_DATA_HOME || ''} XDG_RUNTIME_DIR=${process.env.XDG_RUNTIME_DIR || ''} FREEBUFF_DESKTOP_STATE_PATH=${process.env.FREEBUFF_DESKTOP_STATE_PATH || ''} DISPLAY=${process.env.DISPLAY || ''} DBUS=${process.env.DBUS_SESSION_BUS_ADDRESS || ''}`
 );
 console.log(
   `Freebuff fake started. HOME=${process.env.HOME || ''} XDG_CONFIG_HOME=${process.env.XDG_CONFIG_HOME || ''} DISPLAY=${process.env.DISPLAY || ''} args=${args.join(' ')}`
