@@ -17,29 +17,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Create v2.0.2 tag at the 2.0.2 source commit
+      - name: Remove this workflow, then tag v2.0.2 at the resulting commit
         run: |
           set +e
           git config user.name "Freebuff Sync"
           git config user.email "noreply@freebuff.com"
-          SRC=8adb75c0f8d96b838e08e36f296f4e194927b963
-          git rev-parse --verify "$SRC^{commit}" > /tmp/tag.log 2>&1
-          st0=$?
-          git tag -f v2.0.2 "$SRC" >> /tmp/tag.log 2>&1
+          git rm .github/workflows/move-tag.yml > /tmp/tag.log 2>&1
+          git commit -m "Remove one-time tag fix workflow [skip-sync]" >> /tmp/tag.log 2>&1
+          git push origin HEAD:main >> /tmp/tag.log 2>&1
           st1=$?
-          git push origin refs/tags/v2.0.2 >> /tmp/tag.log 2>&1
+          REM=$(git rev-parse HEAD)
+          git tag -f v2.0.2 "$REM" >> /tmp/tag.log 2>&1
           st2=$?
-          echo "rev=$st0 tag=$st1 push=$st2"
-          if [ "$st0" -ne 0 ] || [ "$st1" -ne 0 ] || [ "$st2" -ne 0 ]; then
-            tail -n 8 /tmp/tag.log | cut -c1-1000 | sed 's/^/::error title=tag::/'
+          git push origin refs/tags/v2.0.2 >> /tmp/tag.log 2>&1
+          st3=$?
+          echo "main=$st1 tag=$st2 tagpush=$st3 rem=$REM"
+          if [ "$st1" -ne 0 ] || [ "$st2" -ne 0 ] || [ "$st3" -ne 0 ]; then
+            tail -n 10 /tmp/tag.log | cut -c1-1000 | sed 's/^/::error title=tag::/'
             exit 1
           fi
-      - name: Remove this workflow
-        if: success()
-        run: |
-          set -euo pipefail
-          git config user.name "Freebuff Sync"
-          git config user.email "noreply@freebuff.com"
-          git rm .github/workflows/move-tag.yml
-          git commit -m "Remove one-time tag fix workflow [skip-sync]"
-          git push origin HEAD:main
