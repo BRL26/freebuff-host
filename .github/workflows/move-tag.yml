@@ -1,0 +1,37 @@
+name: move-tag
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/move-tag.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    if: github.repository == 'BRL26/freebuff-host'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Point v2.0.2 at the 2.0.2 source commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          CODE=$(curl -sS -o /tmp/out -w "%{http_code}" -X PATCH -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" -d '{"sha":"8adb75c0f8d96b838e08e36f296f4e194927b963","force":true}' https://api.github.com/repos/BRL26/freebuff-host/git/refs/tags/v2.0.2)
+          echo "patch http $CODE"
+          if [ "$CODE" != "200" ]; then
+            cut -c1-1000 /tmp/out | sed 's/^/::error title=tag::/'
+            exit 1
+          fi
+      - name: Remove this workflow
+        if: success()
+        run: |
+          set -euo pipefail
+          git config user.name "Freebuff Sync"
+          git config user.email "noreply@freebuff.com"
+          git rm .github/workflows/move-tag.yml
+          git commit -m "Remove one-time tag fix workflow [skip-sync]"
+          git push origin HEAD:main
