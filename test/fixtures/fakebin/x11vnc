@@ -116,6 +116,12 @@ net
             socket.destroy();
             return;
           }
+          send(Buffer.from([0, 0, 0, 0])); // SecurityResult: OK
+          phase = 'clientinit';
+        } else if (phase === 'clientinit') {
+          // RFB 3.8: the client sends ClientInit (1 shared flag byte) before ServerInit.
+          if (buf.length < 1) return;
+          buf = buf.subarray(1);
           send(serverInit());
           phase = 'normal';
         } else if (phase === 'normal') {

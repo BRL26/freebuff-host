@@ -170,11 +170,15 @@ class VncClient {
       } else if (this.state === 'security') {
         if (!this.parseSecurity()) return;
       } else if (this.state === 'afterSecurity') {
-        // RFB 3.8 with security type None skips SecurityResult; older servers send it.
+        // RFB 3.8 sends a 4-byte SecurityResult even for security type None.
         if (this.buf.length < 4) return;
-        if (this.buf[0] === 0 && this.buf[1] === 0 && this.buf[2] === 0 && this.buf[3] === 0) {
-          this.buf = this.buf.subarray(4);
+        if (this.buf[0] !== 0 || this.buf[1] !== 0 || this.buf[2] !== 0 || this.buf[3] !== 0) {
+          this.fail('The VNC server refused the connection.');
+          return;
         }
+        this.buf = this.buf.subarray(4);
+        // ClientInit: shared=1. The server waits for this byte before ServerInit.
+        this.send(new Uint8Array([1]));
         this.state = 'init';
       } else if (this.state === 'init') {
         if (!this.parseInit()) return;
@@ -225,6 +229,7 @@ class VncClient {
     const types = Array.from(this.buf.subarray(1, 1 + count));
     this.buf = this.buf.subarray(1 + count);
     if (types.includes(1)) {
+      // Choose security type None (1); SecurityResult and ClientInit follow.
       this.send(new Uint8Array([1]));
       this.state = 'afterSecurity';
       return true;

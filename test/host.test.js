@@ -75,6 +75,9 @@ async function rfbConnect(ws) {
   const types = await reader.read(count);
   assert.deepEqual([...types], [1]);
   ws.send(Buffer.from([1]));
+  const securityResult = await reader.read(4);
+  assert.deepEqual([...securityResult], [0, 0, 0, 0]);
+  ws.send(Buffer.from([1])); // ClientInit: shared
   const init = await reader.read(24);
   const width = init.readUInt16BE(0);
   const height = init.readUInt16BE(2);
