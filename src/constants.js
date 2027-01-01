@@ -1,7 +1,7 @@
 // Shared constants for Freebuff Host.
 
 export const APP_NAME = 'Freebuff Host';
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '2.0.1';
 // GitHub repository that holds the app releases (used by the update check).
 export const RELEASE_REPO = 'BRL26/freebuff-host';
 

@@ -284,10 +284,35 @@ if [ "$(id -u)" -ne 0 ]; then
 fi`;
   }
 
+  _dbusUserBlock() {
+    // The bundled container runs proot with --link2symlink. Shadow's
+    // groupadd/useradd use hard-link lock files that can fail there.
+    // The D-Bus package postinst creates the "messagebus" user through
+    // adduser. Create that system user directly first: adduser then sees
+    // an existing system user and exits 0 without calling groupadd/useradd.
+    return `if [ "\${FBH_APP:-}" = "1" ] && [ "$(id -u)" = "0" ]; then
+  rm -f /etc/group.lock /etc/gshadow.lock /etc/passwd.lock /etc/shadow.lock /etc/subuid.lock /etc/subgid.lock /etc/group.[0-9]* /etc/gshadow.[0-9]* /etc/passwd.[0-9]* /etc/shadow.[0-9]*
+  if ! grep -q '^messagebus:' /etc/group 2>/dev/null; then
+    echo 'messagebus:x:101:' >> /etc/group
+  fi
+  if ! grep -q '^messagebus:' /etc/gshadow 2>/dev/null; then
+    echo 'messagebus:!::' >> /etc/gshadow
+  fi
+  if ! grep -q '^messagebus:' /etc/passwd 2>/dev/null; then
+    echo 'messagebus:x:101:101:System Message Bus:/nonexistent:/usr/sbin/nologin' >> /etc/passwd
+  fi
+  if ! grep -q '^messagebus:' /etc/shadow 2>/dev/null; then
+    echo 'messagebus:!::0:99999:7:::' >> /etc/shadow
+  fi
+  dpkg --configure -a
+fi`;
+  }
+
   _depsScript() {
     return `set -e
 export DEBIAN_FRONTEND=noninteractive
 ${this._privPrefixBlock()}
+${this._dbusUserBlock()}
 $RUN apt-get update
 $RUN apt-get install -y wget ca-certificates xvfb x11vnc dbus-x11 libgbm1 libnss3
 $RUN apt-get install -y libasound2t64 || $RUN apt-get install -y libasound2
@@ -304,6 +329,7 @@ echo "Desktop tools installed."
     return `set -e
 export DEBIAN_FRONTEND=noninteractive
 ${this._privPrefixBlock()}
+${this._dbusUserBlock()}
 D=${shq(path.posix.join(dataDir, 'downloads'))}
 F=${shq(debFile)}
 mkdir -p "$D"

@@ -135,6 +135,13 @@ test('setup scripts: host mode uses sudo when needed and arm64/amd64 deb', () =>
   assert.equal(spawnSync('bash', ['-n'], { input: deps, encoding: 'utf8' }).status, 0);
 
   const app = setup._appScript();
+  for (const script of [deps, app]) {
+    assert.match(script, /^if \[ "\$\{FBH_APP:-\}" = "1" \] && \[ "\$\(id -u\)" = "0" \]; then$/m);
+    assert.match(script, /echo 'messagebus:x:101:' >> \/etc\/group/);
+    assert.match(script, /echo 'messagebus:x:101:101:System Message Bus:\/nonexistent:\/usr\/sbin\/nologin' >> \/etc\/passwd/);
+    assert.match(script, /rm -f \/etc\/group\.lock /);
+    assert.match(script, /^  dpkg --configure -a$/m);
+  }
   assert.equal(setup.debName, 'Freebuff-0.0.212-linux-amd64.deb');
   assert.match(app, /Freebuff-0\.0\.212-linux-amd64\.deb/);
   assert.match(app, /'\/home\/u\/FreebuffHost\/downloads\/Freebuff-0\.0\.212-linux-amd64\.deb'/);
