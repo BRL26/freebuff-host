@@ -1,3 +1,4 @@
+# Builds, signs and attaches freebuff-host-2.0.0.apk to release v2.0.0.
 name: build-release-apk
 
 on:
