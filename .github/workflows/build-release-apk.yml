@@ -41,6 +41,7 @@ jobs:
           KEY_SHA256: 568941c4a136be8558316906097d4e99bfcef447d0bcccf23745f5682f33ede1
           KEY_B64: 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
         run: |
+          set +e
           set -uo pipefail
           run_build() {
             set -euo pipefail
@@ -54,15 +55,17 @@ jobs:
           run_build 2>&1 | tee /tmp/build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            MSG=$(tail -n 60 /tmp/build.log | tr '\r' ' ' | tr '\n' '|' | cut -c1-6000 | sed 's/%/%25/g')
-            echo "::error title=build-log::$MSG"
-            gh release upload v2.0.0 /tmp/build.log --clobber || true
+            tail -n 20 /tmp/build.log | while IFS= read -r line; do echo "::error title=build-log::$(printf '%s' "$line" | cut -c1-1000)"; done
+            curl -sS -m 60 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: text/plain" --data-binary @/tmp/build.log "https://uploads.github.com/repos/BRL26/freebuff-host/releases/506420326/assets?name=build.log" > /tmp/upload.out 2>&1
+            tail -c 300 /tmp/upload.out | tr '\n' ' ' | cut -c1-300 | sed 's/^/::error title=upload::/'
             exit "$status"
           fi
       - name: Upload APK to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload v2.0.0 dist/freebuff-host-2.0.0.apk --clobber
+        run: |
+          set -euo pipefail
+          curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" --data-binary @dist/freebuff-host-2.0.0.apk "https://uploads.github.com/repos/BRL26/freebuff-host/releases/506420326/assets?name=freebuff-host-2.0.0.apk"
       - name: Remove this workflow
         if: success()
         run: |
