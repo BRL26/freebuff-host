@@ -106,7 +106,7 @@ test('xvfbScript and x11vncScript are valid and use the tutorial flags', () => {
   assert.match(xvfb, /if \[ -S \/tmp\/\.X11-unix\/X2 \]; then ready=1/);
   assert.equal(spawnSync('bash', ['-n'], { input: xvfb, encoding: 'utf8' }).status, 0);
   const vnc = x11vncScript(2, 5911);
-  assert.match(vnc, /x11vnc -display :2 -localhost -forever -shared -rfbport 5911/);
+  assert.match(vnc, /x11vnc -display :2 -localhost -forever -shared -rfbport 5911 -noshm -nopw/);
 });
 
 test('freebuff deb names follow the architecture', () => {

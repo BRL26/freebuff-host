@@ -53,6 +53,14 @@ class VncClient {
     this.height = 0;
     this.closedReason = '';
     this.frameImage = null;
+    this.connectTimer = null;
+  }
+
+  clearConnectTimer() {
+    if (this.connectTimer) {
+      clearTimeout(this.connectTimer);
+      this.connectTimer = null;
+    }
   }
 
   connect() {
@@ -73,6 +81,13 @@ class VncClient {
     }
     ws.binaryType = 'arraybuffer';
     this.ws = ws;
+    // Never hang on "Connecting…" if the server or x11vnc stops answering.
+    this.clearConnectTimer();
+    this.connectTimer = setTimeout(() => {
+      if (this.ws === ws && this.state !== 'ready') {
+        this.fail('The VNC server did not answer. Check that the host is on, then reconnect.');
+      }
+    }, 12000);
 
     ws.onmessage = (event) => {
       if (this.ws !== ws) return;
@@ -82,6 +97,7 @@ class VncClient {
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.ws = null;
+      this.clearConnectTimer();
       if (this.state === 'stopped') return;
       this.state = 'idle';
       setStatus('disconnected', 'Disconnected');
@@ -97,6 +113,7 @@ class VncClient {
   }
 
   disconnect() {
+    this.clearConnectTimer();
     if (this.ws) {
       const ws = this.ws;
       this.ws = null;
@@ -110,6 +127,7 @@ class VncClient {
   }
 
   fail(message) {
+    this.clearConnectTimer();
     this.closedReason = message;
     const ws = this.ws;
     this.ws = null;
@@ -255,6 +273,7 @@ class VncClient {
     canvas.height = height;
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, width, height);
+    this.clearConnectTimer();
     this.state = 'ready';
     this.sendSetEncodings();
     this.requestUpdate(false);

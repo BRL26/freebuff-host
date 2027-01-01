@@ -49,7 +49,8 @@ wait $pid
 }
 
 export function x11vncScript(display, port) {
-  return `exec x11vnc -display :${display} -localhost -forever -shared -rfbport ${port}\n`;
+  // -noshm: MIT-SHM is not usable inside the proot container (BadAccess on XShmAttach).
+  return `exec x11vnc -display :${display} -localhost -forever -shared -rfbport ${port} -noshm -nopw\n`;
 }
 
 export function freebuffScript({ display, dataDir, stateDir = '', freebuffBin = FREEBUFF_BIN, freebuffDesktop = FREEBUFF_DESKTOP }) {

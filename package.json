@@ -1,6 +1,6 @@
 {
   "name": "freebuff-host",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "Android app and local control panel for the Freebuff desktop GUI. The app bundles its own Debian container (no Termux). Host on/off, VNC on/off with a built-in viewer, live console and a command runner.",
   "type": "module",
   "main": "server.js",

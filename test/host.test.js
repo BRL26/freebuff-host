@@ -266,7 +266,7 @@ test('setup check + host on/off with VNC, real VNC handshake through the proxy',
   const vncLine = lines[idxV];
   assert.ok(
     vncLine.includes(
-      `["-display","${display}","-localhost","-forever","-shared","-rfbport","${snap.vncPort}"]`
+      `["-display","${display}","-localhost","-forever","-shared","-rfbport","${snap.vncPort}","-noshm","-nopw"]`
     ),
     `unexpected x11vnc args: ${vncLine}`
   );

@@ -225,7 +225,7 @@ test('android setup installs proot-distro, Debian, tools and Freebuff, then the 
   assert.ok(freebuffLine.includes('DBUS=unix:path=/tmp/fake-dbus-session'));
   assert.ok(fs.statSync(path.join(ctx.dataDir, 'home', '.config')).isDirectory());
   const vncLine = toolLines(log, 'x11vnc').at(-1);
-  assert.ok(vncLine.includes(`["-display",":1","-localhost","-forever","-shared","-rfbport","${snap.vncPort}"]`));
+  assert.ok(vncLine.includes(`["-display",":1","-localhost","-forever","-shared","-rfbport","${snap.vncPort}","-noshm","-nopw"]`));
 
   // ---- Console: android target runs as the normal user; su gives root; default runs in proot ----
   const user = os.userInfo().username;
