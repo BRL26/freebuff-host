@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Freebuff Host</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3.5v8.5"/><path d="M6.7 6.7a7.5 7.5 0 1 0 10.6 0"/></svg>
+        </div>
+        <div class="brand-text">
+          <h1>Freebuff <span>Host</span></h1>
+          <p id="platformLine">Connecting…</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="chip" id="platformChip" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
+          <span id="platformChipText">…</span>
+        </span>
+        <span class="chip chip-muted" id="rootChip" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.4 3 8.4 7 9.5 4-1.1 7-5.1 7-9.5V6z"/><path d="m9.2 12.2 2 2 3.6-3.8"/></svg>
+          <span id="rootChipText">…</span>
+        </span>
+        <span class="chip chip-live" id="connChip"><i class="dot"></i><span id="connText">Connecting</span></span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="col-left">
+        <!-- Host power -->
+        <article class="card power-card" id="powerCard" data-phase="off">
+          <div class="power-head">
+            <div class="power-title">
+              <div class="eyebrow">Host mode</div>
+              <div class="power-state">
+                <span id="hostStateText">Off</span>
+                <span class="status-badge" id="hostBadge" data-phase="off">OFF</span>
+              </div>
+            </div>
+            <button class="switch switch-lg" id="hostSwitch" type="button" role="switch" aria-checked="false" aria-label="Freebuff host on or off">
+              <span class="switch-knob">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3.5v8.5"/><path d="M6.7 6.7a7.5 7.5 0 1 0 10.6 0"/></svg>
+              </span>
+            </button>
+          </div>
+          <p class="power-desc" id="hostDesc">Turn the host on to start the virtual display and Freebuff.</p>
+
+          <div class="service-list">
+            <div class="service-row">
+              <span class="service-ico">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+              </span>
+              <span class="service-name">Virtual display</span>
+              <span class="service-sub" id="svcDisplaySub">:1 · 1280×800</span>
+              <i class="dot" id="dotDisplay"></i>
+            </div>
+            <div class="service-row">
+              <span class="service-ico">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 9h6v6H9z"/></svg>
+              </span>
+              <span class="service-name">Freebuff</span>
+              <span class="service-sub" id="svcAppSub">Stopped</span>
+              <i class="dot" id="dotApp"></i>
+            </div>
+          </div>
+
+          <!-- VNC lives under the host switch -->
+          <div class="vnc-panel" id="vncPanel">
+            <div class="vnc-head">
+              <div class="vnc-title">
+                <span class="vnc-ico">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></svg>
+                </span>
+                <div>
+                  <div class="vnc-name">VNC server</div>
+                  <div class="vnc-sub" id="vncSub">Off</div>
+                </div>
+              </div>
+              <button class="switch" id="vncSwitch" type="button" role="switch" aria-checked="true" aria-label="VNC server on or off">
+                <span class="switch-knob"></span>
+              </button>
+            </div>
+            <button class="btn btn-secondary btn-block" id="openVncBtn" type="button" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+              Open VNC viewer
+            </button>
+            <p class="vnc-note" id="vncError" hidden></p>
+          </div>
+
+          <p class="error-line" id="hostError" hidden></p>
+        </article>
+
+        <!-- Setup -->
+        <article class="card">
+          <div class="card-head">
+            <h2>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.2 4.2 0 0 0-5.4 5.4L3.5 17.5V20h2.5l5.8-5.8a4.2 4.2 0 0 0 5.4-5.4l-2.6 2.6-2.4-2.4z"/></svg>
+              Setup
+            </h2>
+            <span class="mini-badge" id="setupBadge" data-state="unknown">NOT CHECKED</span>
+          </div>
+          <ul class="steps" id="setupSteps"></ul>
+          <div class="progress" id="setupProgress" hidden><div class="progress-bar"></div></div>
+          <p class="error-line" id="setupError" hidden></p>
+          <div class="card-actions">
+            <button class="btn btn-ghost" id="checkSetupBtn" type="button">Check</button>
+            <button class="btn btn-primary" id="runSetupBtn" type="button">Run setup</button>
+          </div>
+        </article>
+
+        <!-- Data folder -->
+        <article class="card">
+          <div class="card-head">
+            <h2>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              Data folder
+            </h2>
+            <button class="btn btn-ghost btn-sm" id="changeDataBtn" type="button">Change</button>
+          </div>
+          <div class="path-box" id="dataPath">…</div>
+          <p class="card-note">Freebuff config, cache, downloads and logs stay here. Nothing is kept in app data.</p>
+          <p class="warn-line" id="dataWarn" hidden></p>
+        </article>
+
+        <div class="quit-row">
+          <button class="btn btn-danger-ghost" id="quitBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3.5v8"/><path d="M6.7 6.7a7.5 7.5 0 1 0 10.6 0"/></svg>
+            Quit app
+          </button>
+          <span class="quit-note">Stops the host and shuts down the local server.</span>
+        </div>
+      </section>
+
+      <section class="col-right">
+        <article class="card console-card">
+          <div class="console-head">
+            <div class="console-title">
+              <span class="console-ico">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 4 4-4 4"/><path d="M12 16h7"/></svg>
+              </span>
+              <h2>Console</h2>
+              <span class="live-pill" id="livePill" data-on="false"><i class="dot"></i><span id="liveText">offline</span></span>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="clearBtn" type="button">Clear view</button>
+          </div>
+          <div class="console-body" id="consoleBody" role="log" aria-live="polite" tabindex="0">
+            <div class="console-empty" id="consoleEmpty">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3"/><path d="M12 15h5"/></svg>
+              <div>No output yet.</div>
+              <div class="console-empty-sub">Turn on the host to monitor it here, or run a command below.</div>
+            </div>
+            <div id="consoleLines"></div>
+          </div>
+          <form class="console-input" id="cmdForm" autocomplete="off">
+            <span class="prompt-badge" id="promptBadge" data-target="linux">LINUX</span>
+            <input id="cmdInput" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Run a command in Linux…" aria-label="Command to run">
+            <button class="btn btn-primary" id="cmdRunBtn" type="submit">Run</button>
+          </form>
+          <div class="console-foot">
+            <span class="hint">Commands run in Linux by default. Type <code>android &lt;command&gt;</code> to run on Android — <code>su -c</code> works there.</span>
+            <div class="chips" id="cmdChips"></div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- VNC viewer -->
+  <div class="modal" id="vncModal" hidden>
+    <div class="modal-backdrop" data-close="vnc"></div>
+    <div class="modal-panel vnc-modal-panel" role="dialog" aria-modal="true" aria-label="VNC viewer">
+      <div class="modal-head">
+        <div class="modal-title"><i class="dot dot-on"></i><span>VNC viewer</span><span class="modal-sub" id="vncModalSub"></span></div>
+        <div class="modal-tools">
+          <button class="btn btn-ghost btn-sm" id="vncReconnectBtn" type="button">Reconnect</button>
+          <a class="btn btn-ghost btn-sm" id="vncNewTab" href="/vnc" target="_blank" rel="noopener">New tab ↗</a>
+          <button class="icon-btn" type="button" data-close="vnc" aria-label="Close viewer">×</button>
+        </div>
+      </div>
+      <div class="vnc-frame-wrap"><iframe id="vncFrame" title="Freebuff VNC viewer"></iframe></div>
+    </div>
+  </div>
+
+  <!-- Data folder picker -->
+  <div class="modal" id="pickerModal" hidden>
+    <div class="modal-backdrop" data-close="picker"></div>
+    <div class="modal-panel picker-panel" role="dialog" aria-modal="true" aria-label="Choose data folder">
+      <div class="modal-head">
+        <div class="modal-title"><span>Choose data folder</span></div>
+        <button class="icon-btn" type="button" data-close="picker" aria-label="Close">×</button>
+      </div>
+      <div class="picker-body">
+        <div class="picker-path">
+          <input id="pickerPathInput" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Folder path" aria-label="Folder path">
+          <button class="btn btn-ghost" id="pickerGoBtn" type="button">Go</button>
+          <button class="btn btn-ghost" id="pickerUpBtn" type="button" title="Parent folder">↑ Up</button>
+        </div>
+        <div class="picker-current">
+          <span class="picker-label">Folders</span>
+          <span class="picker-hint" id="pickerHint"></span>
+        </div>
+        <div class="picker-list" id="pickerList" role="listbox" aria-label="Subfolders"></div>
+        <div class="picker-mkdir">
+          <input id="pickerNewName" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="New folder name" aria-label="New folder name">
+          <button class="btn btn-ghost" id="pickerMkdirBtn" type="button">Create</button>
+        </div>
+        <p class="warn-line" id="pickerWarn" hidden></p>
+        <p class="error-line" id="pickerError" hidden></p>
+      </div>
+      <div class="picker-foot">
+        <span class="picker-note">Freebuff data, logs and downloads will live in this folder.</span>
+        <div class="picker-actions">
+          <button class="btn btn-ghost" type="button" data-close="picker">Cancel</button>
+          <button class="btn btn-primary" id="pickerSelectBtn" type="button" disabled>Select this folder</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm dialog -->
+  <div class="modal" id="confirmModal" hidden>
+    <div class="modal-backdrop" data-close="confirm"></div>
+    <div class="modal-panel confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <h3 id="confirmTitle">Quit Freebuff Host?</h3>
+      <p id="confirmText">This stops Freebuff, VNC and the display, then shuts down the local server.</p>
+      <div class="confirm-actions">
+        <button class="btn btn-ghost" type="button" data-close="confirm">Cancel</button>
+        <button class="btn btn-danger" id="confirmOkBtn" type="button">Quit app</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stopped screen -->
+  <div class="stopped" id="stoppedOverlay" hidden>
+    <div class="stopped-box">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3.5v8.5"/><path d="M6.7 6.7a7.5 7.5 0 1 0 10.6 0"/></svg>
+      </div>
+      <h2>Freebuff Host has stopped</h2>
+      <p>Everything is shut down. You can close this tab.</p>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

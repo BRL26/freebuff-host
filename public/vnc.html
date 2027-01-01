@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Freebuff VNC</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vnc.css">
+</head>
+<body>
+  <div class="vnc-app">
+    <div class="vtoolbar">
+      <span class="vstatus" id="vStatus" data-state="connecting"><i class="vdot"></i><span id="vStatusText">Connecting…</span></span>
+      <div class="vgroup" role="group" aria-label="Modifier keys">
+        <button class="vbtn vmod" type="button" data-mod="0xffe3" aria-pressed="false" title="Control (stays pressed for the next key)">Ctrl</button>
+        <button class="vbtn vmod" type="button" data-mod="0xffe9" aria-pressed="false" title="Alt (stays pressed for the next key)">Alt</button>
+        <button class="vbtn vmod" type="button" data-mod="0xffeb" aria-pressed="false" title="Super (stays pressed for the next key)">Super</button>
+      </div>
+      <div class="vgroup" role="group" aria-label="Special keys">
+        <button class="vbtn" type="button" data-key="0xff09" title="Tab">Tab</button>
+        <button class="vbtn" type="button" data-key="0xff1b" title="Escape">Esc</button>
+        <button class="vbtn" type="button" data-key="0xff0d" title="Enter">⏎</button>
+        <button class="vbtn" type="button" data-key="0xff08" title="Backspace">⌫</button>
+        <button class="vbtn" type="button" data-key="0xffff" title="Delete">Del</button>
+      </div>
+      <div class="vgroup">
+        <button class="vbtn" type="button" id="vRightBtn" aria-pressed="false" title="Next click is a right click">Right-click</button>
+        <button class="vbtn" type="button" id="vFitBtn" aria-pressed="true" title="Fit the screen to the window">Fit</button>
+        <button class="vbtn" type="button" id="vReconnectBtn" title="Reconnect">Reconnect</button>
+        <a class="vbtn vlink" href="/" id="vBackLink" title="Back to Freebuff Host">Panel</a>
+      </div>
+    </div>
+    <div class="vstage" id="vStage" tabindex="0" aria-label="Remote Freebuff screen">
+      <canvas id="vScreen" width="1280" height="800"></canvas>
+      <div class="voverlay" id="vOverlay">
+        <div class="voverlay-card">
+          <div class="voverlay-title" id="vOverlayTitle">Connecting…</div>
+          <div class="voverlay-text" id="vOverlayText">Opening the VNC stream.</div>
+          <button class="vbtn vbtn-primary" type="button" id="vRetryBtn" hidden>Reconnect</button>
+        </div>
+      </div>
+    </div>
+    <div class="vhint">Click the screen so it receives keys and mouse input. Ctrl / Alt / Super stay pressed for one key.</div>
+  </div>
+  <script type="module" src="/vnc.js"></script>
+</body>
+</html>
