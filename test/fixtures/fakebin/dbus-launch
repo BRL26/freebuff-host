@@ -1,0 +1,25 @@
+#!/usr/bin/env node
+// Test double for dbus-launch: runs the requested program with a fake session bus address.
+const fs = require('fs');
+const { spawn } = require('child_process');
+
+const args = process.argv.slice(2);
+fs.appendFileSync(process.env.FAKE_LOG || '/dev/null', `dbus-launch pid=${process.pid} args=${JSON.stringify(args)}\n`);
+let i = 0;
+while (i < args.length && args[i].startsWith('-')) i++;
+const cmd = args.slice(i);
+if (!cmd.length) {
+  console.error('dbus-launch fake: no program to run');
+  process.exit(1);
+}
+console.log(`dbus-launch fake: starting ${cmd[0]}`);
+const child = spawn(cmd[0], cmd.slice(1), {
+  stdio: 'inherit',
+  env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: 'unix:path=/tmp/fake-dbus-session' }
+});
+const forward = (sig) => {
+  try { child.kill(sig); } catch {}
+};
+process.on('SIGTERM', () => forward('SIGTERM'));
+process.on('SIGINT', () => forward('SIGINT'));
+child.on('exit', (code, signal) => process.exit(code == null ? (signal ? 0 : 1) : code));

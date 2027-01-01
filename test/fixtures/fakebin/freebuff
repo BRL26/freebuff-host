@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+// Test double for the Freebuff desktop app.
+const fs = require('fs');
+
+const args = process.argv.slice(2);
+const logFile = process.env.FAKE_LOG || '/dev/null';
+const logLine = (line) => fs.appendFileSync(logFile, line + '\n');
+
+logLine(
+  `freebuff pid=${process.pid} args=${JSON.stringify(args)} HOME=${process.env.HOME || ''} XDG_CONFIG_HOME=${process.env.XDG_CONFIG_HOME || ''} XDG_CACHE_HOME=${process.env.XDG_CACHE_HOME || ''} DISPLAY=${process.env.DISPLAY || ''} DBUS=${process.env.DBUS_SESSION_BUS_ADDRESS || ''}`
+);
+console.log(
+  `Freebuff fake started. HOME=${process.env.HOME || ''} XDG_CONFIG_HOME=${process.env.XDG_CONFIG_HOME || ''} DISPLAY=${process.env.DISPLAY || ''} args=${args.join(' ')}`
+);
+
+if (process.env.FAKE_FREEBUFF_EXIT_NOW === '1') {
+  console.error('Freebuff fake: crashing at startup');
+  process.exit(3);
+}
+
+if (process.env.FAKE_FREEBUFF_IGNORE_TERM === '1') {
+  process.on('SIGTERM', () => console.log('Freebuff fake: ignoring SIGTERM'));
+} else {
+  process.on('SIGTERM', () => {
+    console.log('Freebuff fake: stopping');
+    process.exit(0);
+  });
+}
+
+const crashAfter = Number(process.env.FAKE_FREEBUFF_CRASH_AFTER_MS || 0);
+if (crashAfter > 0) {
+  setTimeout(() => {
+    console.error('Freebuff fake: crashing after start');
+    process.exit(4);
+  }, crashAfter);
+}
+
+setInterval(() => {}, 1 << 30);

@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+// Test double for Xvfb: creates the X11 unix socket and lock file, then waits.
+const fs = require('fs');
+const net = require('net');
+const path = require('path');
+
+const args = process.argv.slice(2);
+const displayArg = args.find((a) => /^:\d+$/.test(a)) || ':1';
+const n = displayArg.slice(1);
+const dir = '/tmp/.X11-unix';
+fs.mkdirSync(dir, { recursive: true });
+const sock = path.join(dir, `X${n}`);
+const lock = `/tmp/.X${n}-lock`;
+try { fs.unlinkSync(sock); } catch {}
+try { fs.unlinkSync(lock); } catch {}
+fs.writeFileSync(lock, String(process.pid));
+
+const server = net.createServer((conn) => conn.end());
+server.on('error', (err) => {
+  console.error('fake Xvfb error: ' + err.message);
+  process.exit(1);
+});
+server.listen(sock, () => {
+  fs.appendFileSync(process.env.FAKE_LOG || '/dev/null', `Xvfb pid=${process.pid} args=${JSON.stringify(args)}\n`);
+  console.log(`Xvfb fake started on ${displayArg}`);
+});
+
+let closing = false;
+function shutdown() {
+  if (closing) return;
+  closing = true;
+  try { server.close(); } catch {}
+  try { fs.unlinkSync(sock); } catch {}
+  try { fs.unlinkSync(lock); } catch {}
+  process.exit(0);
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

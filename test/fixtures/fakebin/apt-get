@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+// Test double for apt-get: logs calls and installs fake tools / the fake Freebuff binary.
+const fs = require('fs');
+const path = require('path');
+
+const args = process.argv.slice(2);
+const env = process.env;
+const logLine = (line) => fs.appendFileSync(env.FAKE_LOG || '/dev/null', line + '\n');
+logLine(`apt-get pid=${process.pid} args=${JSON.stringify(args)}`);
+
+if (args.includes('update')) {
+  console.log('Hit:1 http://fake.debian mirror InRelease');
+  console.log('Reading package lists... Done');
+  process.exit(0);
+}
+
+if (args.includes('install')) {
+  if (env.FAKE_APT_FAIL === '1') {
+    console.error('E: fake apt-get failure');
+    process.exit(100);
+  }
+  const pkgs = args.filter((a) => !a.startsWith('-') && a !== 'install');
+  const toolMap = { xvfb: ['Xvfb'], x11vnc: ['x11vnc'], 'dbus-x11': ['dbus-launch'] };
+  for (const pkg of pkgs) {
+    if (pkg.endsWith('.deb')) {
+      const src = env.FAKE_FREEBUFF_SRC;
+      const dest = env.FAKE_FREEBUFF_DEST;
+      if (!src || !dest) {
+        console.error('fake apt-get: FAKE_FREEBUFF_SRC / FAKE_FREEBUFF_DEST not set');
+        process.exit(1);
+      }
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(src, dest);
+      fs.chmodSync(dest, 0o755);
+      logLine(`apt-get installed deb -> ${dest}`);
+      console.log('Selecting previously unselected package freebuff (fake).');
+      console.log('Setting up freebuff (fake) ...');
+    } else if (env.FAKE_INSTALL_DIR && env.FAKE_TOOLS_SRC && toolMap[pkg]) {
+      for (const tool of toolMap[pkg]) {
+        const dest = path.join(env.FAKE_INSTALL_DIR, tool);
+        if (!fs.existsSync(dest)) {
+          fs.copyFileSync(path.join(env.FAKE_TOOLS_SRC, tool), dest);
+          fs.chmodSync(dest, 0o755);
+        }
+      }
+      console.log(`Setting up ${pkg} (fake) ...`);
+    } else {
+      console.log(`Setting up ${pkg} (fake) ...`);
+    }
+  }
+  process.exit(0);
+}
+
+process.exit(0);

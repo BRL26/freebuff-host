@@ -1,0 +1,22 @@
+#!/usr/bin/env node
+// Test double for wget: copies the fake .deb fixture to the -O file.
+const fs = require('fs');
+
+const args = process.argv.slice(2);
+const env = process.env;
+fs.appendFileSync(env.FAKE_LOG || '/dev/null', `wget pid=${process.pid} args=${JSON.stringify(args)}\n`);
+
+const outIdx = args.indexOf('-O');
+const out = outIdx >= 0 ? args[outIdx + 1] : 'downloaded.deb';
+
+if (env.FAKE_WGET_FAIL === '1') {
+  console.error('wget: unable to resolve host address (fake failure)');
+  process.exit(4);
+}
+const src = env.FAKE_DEB_SRC;
+if (!src || !fs.existsSync(src)) {
+  console.error('fake wget: FAKE_DEB_SRC is missing');
+  process.exit(4);
+}
+fs.writeFileSync(out, fs.readFileSync(src));
+process.exit(0);

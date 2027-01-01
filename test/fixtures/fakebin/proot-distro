@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+// Test double for proot-distro: emulates install/login by running the command locally
+// and rewriting the container bind path to the host data folder.
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+
+const args = process.argv.slice(2);
+const env = process.env;
+fs.appendFileSync(env.FAKE_LOG || '/dev/null', `proot-distro pid=${process.pid} args=${JSON.stringify(args)}\n`);
+
+if (env.FAKE_PROOT_FAIL === '1') {
+  console.error('fake proot-distro: forced failure');
+  process.exit(1);
+}
+
+const cmd = args[0];
+
+if (cmd === 'install') {
+  if (env.FAKE_PROOT_INSTALL_FAIL === '1') {
+    console.error('fake proot-distro: install failed');
+    process.exit(1);
+  }
+  const name = args[1] || 'debian';
+  const prefix = env.PREFIX || '/data/data/com.termux/files/usr';
+  const rootfs = path.join(prefix, 'var', 'lib', 'proot-distro', 'containers', name, 'rootfs');
+  fs.mkdirSync(path.join(rootfs, 'etc'), { recursive: true });
+  console.log(`Installing '${name}' from Docker Hub (fake)...`);
+  console.log('Downloading layers... Done');
+  console.log(`Start shell: proot-distro login ${name}`);
+  process.exit(0);
+}
+
+if (cmd === 'list') {
+  process.exit(0);
+}
+
+if (cmd === 'login' || cmd === 'sh') {
+  const rest = args.slice(1);
+  let bind = null;
+  const sep = rest.indexOf('--');
+  for (let i = 0; i < rest.length; i++) {
+    if ((rest[i] === '--bind' || rest[i] === '-b') && i + 1 < rest.length) bind = rest[i + 1];
+    if (rest[i].startsWith('--bind=')) bind = rest[i].slice(7);
+  }
+  let hostData = null;
+  let containerData = null;
+  if (bind && bind.includes(':')) {
+    hostData = bind.slice(0, bind.indexOf(':'));
+    containerData = bind.slice(bind.indexOf(':') + 1);
+  }
+  let inner = sep >= 0 ? rest.slice(sep + 1) : [];
+  if (!inner.length) {
+    console.error('fake proot-distro: interactive login is not supported in tests');
+    process.exit(1);
+  }
+  inner = inner.map((arg) => (containerData ? arg.split(containerData).join(hostData) : arg));
+  const program = inner[0];
+  const programArgs = inner.slice(1);
+  const child = spawn(program, programArgs, {
+    stdio: 'inherit',
+    env: {
+      ...env,
+      FBH_FAKE_CONTAINER: '1',
+      FBH_FAKE_BIND: bind || '',
+      FBH_FAKE_CONTAINER_DATA: containerData || ''
+    }
+  });
+  const forward = (sig) => {
+    try { child.kill(sig); } catch {}
+  };
+  process.on('SIGTERM', () => forward('SIGTERM'));
+  process.on('SIGINT', () => forward('SIGINT'));
+  child.on('exit', (code, signal) => process.exit(code == null ? (signal ? 0 : 1) : code));
+} else {
+  console.error(`fake proot-distro: unknown command ${cmd}`);
+  process.exit(1);
+}

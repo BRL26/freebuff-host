@@ -1,0 +1,27 @@
+#!/usr/bin/env node
+// Test double for Android su: runs the given command and pretends `whoami` is root.
+const fs = require('fs');
+const { spawnSync } = require('child_process');
+
+const args = process.argv.slice(2);
+const env = process.env;
+fs.appendFileSync(env.FAKE_LOG || '/dev/null', `su pid=${process.pid} args=${JSON.stringify(args)}\n`);
+
+let cmd = null;
+const idx = args.indexOf('-c');
+if (idx >= 0) cmd = args[idx + 1] || '';
+else if (args.length) cmd = args.join(' ');
+if (cmd == null) {
+  console.error('fake su: no command');
+  process.exit(1);
+}
+if (env.FAKE_SU_DENY === '1') {
+  console.error('su: permission denied (fake)');
+  process.exit(13);
+}
+if (cmd.trim() === 'whoami') {
+  console.log('root');
+  process.exit(0);
+}
+const result = spawnSync('bash', ['-lc', cmd], { stdio: 'inherit', env: { ...env, FAKE_SU: '1' } });
+process.exit(result.status == null ? 1 : result.status);

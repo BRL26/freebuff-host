@@ -1,0 +1,187 @@
+#!/usr/bin/env node
+// Test double for x11vnc: a tiny RFB 3.8 server (no auth, Raw only) that logs input.
+const fs = require('fs');
+const net = require('net');
+
+const args = process.argv.slice(2);
+const logFile = process.env.FAKE_LOG || '/dev/null';
+const logLine = (line) => fs.appendFileSync(logFile, line + '\n');
+
+const portIdx = args.indexOf('-rfbport');
+const port = portIdx >= 0 ? Number(args[portIdx + 1]) : 5900;
+logLine(`x11vnc pid=${process.pid} args=${JSON.stringify(args)}`);
+
+if (process.env.FAKE_X11VNC_FAIL === '1') {
+  console.error('fake x11vnc: refusing to start (FAKE_X11VNC_FAIL)');
+  process.exit(1);
+}
+
+const W = 320;
+const H = 200;
+
+function fullFrame() {
+  const buf = Buffer.alloc(W * H * 4);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const o = (y * W + x) * 4;
+      buf[o] = 0x80; // blue
+      buf[o + 1] = Math.floor((y * 255) / (H - 1)); // green
+      buf[o + 2] = Math.floor((x * 255) / (W - 1)); // red
+      buf[o + 3] = 0;
+    }
+  }
+  return buf;
+}
+const full = fullFrame();
+
+function fbufUpdate(rects) {
+  const header = Buffer.alloc(4);
+  header[2] = (rects.length >> 8) & 0xff;
+  header[3] = rects.length & 0xff;
+  const parts = [header];
+  for (const r of rects) {
+    const rh = Buffer.alloc(12);
+    rh.writeUInt16BE(r.x, 0);
+    rh.writeUInt16BE(r.y, 2);
+    rh.writeUInt16BE(r.w, 4);
+    rh.writeUInt16BE(r.h, 6);
+    rh.writeInt32BE(0, 8);
+    parts.push(rh, r.data);
+  }
+  return Buffer.concat(parts);
+}
+
+function serverInit() {
+  const name = Buffer.from('fake-x11vnc');
+  const buf = Buffer.alloc(24 + name.length);
+  buf.writeUInt16BE(W, 0);
+  buf.writeUInt16BE(H, 2);
+  buf[4] = 32;
+  buf[5] = 24;
+  buf[6] = 0;
+  buf[7] = 1;
+  buf.writeUInt16BE(255, 8);
+  buf.writeUInt16BE(255, 10);
+  buf.writeUInt16BE(255, 12);
+  buf[14] = 16;
+  buf[15] = 8;
+  buf[16] = 0;
+  buf.writeUInt32BE(name.length, 20);
+  name.copy(buf, 24);
+  return buf;
+}
+
+const sockets = new Set();
+
+function smallRect(x, y, r, g, b) {
+  const rx = Math.max(0, Math.min(W - 2, x));
+  const ry = Math.max(0, Math.min(H - 2, y));
+  const data = Buffer.alloc(2 * 2 * 4);
+  for (let i = 0; i < 4; i++) {
+    data[i * 4] = b;
+    data[i * 4 + 1] = g;
+    data[i * 4 + 2] = r;
+    data[i * 4 + 3] = 0;
+  }
+  return { x: rx, y: ry, w: 2, h: 2, data };
+}
+
+net
+  .createServer((socket) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+    let phase = 'version';
+    let buf = Buffer.alloc(0);
+    logLine(`x11vnc connection pid=${process.pid}`);
+    socket.write(Buffer.from('RFB 003.008\n'));
+
+    const send = (data) => {
+      if (!socket.destroyed) socket.write(data);
+    };
+    const sendSmall = (x, y, r, g, b) => send(fbufUpdate([smallRect(x, y, r, g, b)]));
+
+    socket.on('data', (chunk) => {
+      buf = Buffer.concat([buf, chunk]);
+      for (;;) {
+        if (phase === 'version') {
+          if (buf.length < 12) return;
+          buf = buf.subarray(12);
+          send(Buffer.from([1, 1])); // one security type: None
+          phase = 'security';
+        } else if (phase === 'security') {
+          if (buf.length < 1) return;
+          const chosen = buf[0];
+          buf = buf.subarray(1);
+          if (chosen !== 1) {
+            socket.destroy();
+            return;
+          }
+          send(serverInit());
+          phase = 'normal';
+        } else if (phase === 'normal') {
+          if (buf.length < 1) return;
+          const type = buf[0];
+          if (type === 0) {
+            if (buf.length < 20) return;
+            buf = buf.subarray(20);
+          } else if (type === 2) {
+            if (buf.length < 4) return;
+            const count = buf.readUInt16BE(2);
+            const total = 4 + count * 4;
+            if (buf.length < total) return;
+            buf = buf.subarray(total);
+          } else if (type === 3) {
+            if (buf.length < 10) return;
+            const incremental = buf[1];
+            buf = buf.subarray(10);
+            if (!incremental) {
+              logLine(`x11vnc sent-full pid=${process.pid}`);
+              send(fbufUpdate([{ x: 0, y: 0, w: W, h: H, data: full }]));
+            }
+          } else if (type === 4) {
+            if (buf.length < 8) return;
+            const down = buf[1];
+            const keysym = buf.readUInt32BE(4);
+            buf = buf.subarray(8);
+            logLine(`x11vnc key pid=${process.pid} down=${down} keysym=${keysym}`);
+            if (down) sendSmall(1, 1, keysym & 0xff, 0xff, 0x40);
+          } else if (type === 5) {
+            if (buf.length < 6) return;
+            const mask = buf[1];
+            const x = buf.readUInt16BE(2);
+            const y = buf.readUInt16BE(4);
+            buf = buf.subarray(6);
+            logLine(`x11vnc pointer pid=${process.pid} mask=${mask} x=${x} y=${y}`);
+            if (mask !== 0) sendSmall(x, y, 0xff, 0xff, 0xff);
+          } else if (type === 6) {
+            if (buf.length < 8) return;
+            const len = buf.readUInt32BE(4);
+            if (buf.length < 8 + len) return;
+            buf = buf.subarray(8 + len);
+          } else {
+            socket.destroy();
+            return;
+          }
+        } else {
+          return;
+        }
+      }
+    });
+    socket.on('error', () => {});
+  })
+  .listen(port, '127.0.0.1', () => {
+    console.log(`x11vnc fake listening on 127.0.0.1:${port}`);
+  })
+  .on('error', (err) => {
+    console.error('fake x11vnc error: ' + err.message);
+    process.exit(1);
+  });
+
+function shutdown() {
+  for (const s of sockets) {
+    try { s.destroy(); } catch {}
+  }
+  process.exit(0);
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

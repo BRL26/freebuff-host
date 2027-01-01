@@ -1,0 +1,35 @@
+#!/usr/bin/env node
+// Test double for sudo: skips flags and VAR=value words, then runs the command.
+const fs = require('fs');
+const { spawn } = require('child_process');
+
+const args = process.argv.slice(2);
+const env = { ...process.env };
+fs.appendFileSync(env.FAKE_LOG || '/dev/null', `sudo pid=${process.pid} args=${JSON.stringify(args)}\n`);
+
+let i = 0;
+while (i < args.length) {
+  const a = args[i];
+  if (a === '-n' || a === '-E' || a === '-H' || a === '-S') {
+    i++;
+    continue;
+  }
+  if (a.startsWith('-')) {
+    console.error(`fake sudo: unsupported option ${a}`);
+    process.exit(1);
+  }
+  break;
+}
+while (i < args.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(args[i])) {
+  const kv = args[i];
+  const eq = kv.indexOf('=');
+  env[kv.slice(0, eq)] = kv.slice(eq + 1);
+  i++;
+}
+const cmd = args.slice(i);
+if (!cmd.length) {
+  console.error('fake sudo: no command');
+  process.exit(1);
+}
+const child = spawn(cmd[0], cmd.slice(1), { stdio: 'inherit', env });
+child.on('exit', (code, signal) => process.exit(code == null ? (signal ? 0 : 1) : code));

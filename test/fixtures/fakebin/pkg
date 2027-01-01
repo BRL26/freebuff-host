@@ -1,0 +1,33 @@
+#!/usr/bin/env node
+// Test double for Termux pkg: logs calls and "installs" proot-distro when asked.
+const fs = require('fs');
+const path = require('path');
+
+const args = process.argv.slice(2);
+const env = process.env;
+const logLine = (line) => fs.appendFileSync(env.FAKE_LOG || '/dev/null', line + '\n');
+logLine(`pkg pid=${process.pid} args=${JSON.stringify(args)}`);
+
+if (env.FAKE_PKG_FAIL === '1') {
+  console.error('E: fake pkg failure');
+  process.exit(1);
+}
+if (args.includes('update')) {
+  console.log('Reading package lists... Done (fake pkg)');
+  process.exit(0);
+}
+const idx = args.indexOf('install');
+if (idx >= 0) {
+  for (const pkg of args.slice(idx + 1).filter((a) => !a.startsWith('-'))) {
+    if (pkg === 'proot-distro' && env.FAKE_PROOT_DEST && env.FAKE_PROOT_FIXTURE) {
+      fs.mkdirSync(env.FAKE_PROOT_DEST, { recursive: true });
+      const dest = path.join(env.FAKE_PROOT_DEST, 'proot-distro');
+      fs.copyFileSync(env.FAKE_PROOT_FIXTURE, dest);
+      fs.chmodSync(dest, 0o755);
+      console.log('Installing proot-distro (fake) ...');
+    } else {
+      console.log(`Installing ${pkg} (fake) ...`);
+    }
+  }
+}
+process.exit(0);
