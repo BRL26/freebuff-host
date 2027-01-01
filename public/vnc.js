@@ -54,6 +54,8 @@ class VncClient {
     this.closedReason = '';
     this.frameImage = null;
     this.connectTimer = null;
+    this.clipboard = '';
+    this.onClipboard = null;
   }
 
   clearConnectTimer() {
@@ -326,6 +328,16 @@ class VncClient {
     this.send(new Uint8Array(dv.buffer));
   }
 
+  sendClipboard(text) {
+    // ClientCutText: type 6, 3 padding bytes, uint32 length, text.
+    const bytes = new TextEncoder().encode(String(text ?? ''));
+    const msg = new Uint8Array(8 + bytes.length);
+    msg[0] = 6;
+    new DataView(msg.buffer).setUint32(4, bytes.length);
+    msg.set(bytes, 8);
+    this.send(msg);
+  }
+
   stepReady() {
     const b = this.buf;
     if (b.length < 1) return 'need';
@@ -370,12 +382,15 @@ class VncClient {
     }
 
     if (type === 3) {
-      // ServerCutText
+      // ServerCutText: the desktop clipboard changed.
       if (b.length < 8) return 'need';
       const dv = new DataView(b.buffer, b.byteOffset + 4, 4);
       const len = dv.getUint32(0);
       if (b.length < 8 + len) return 'need';
+      const text = new TextDecoder().decode(b.subarray(8, 8 + len));
       this.buf = b.subarray(8 + len);
+      this.clipboard = text;
+      if (this.onClipboard) this.onClipboard(text);
       return 'ok';
     }
 
@@ -735,6 +750,107 @@ function reconnect() {
 
 $('vReconnectBtn').addEventListener('click', reconnect);
 retryBtn.addEventListener('click', reconnect);
+
+// ---------- clipboard ----------
+const clipBtn = $('vClipBtn');
+const clipPanel = $('vClip');
+const clipText = $('vClipText');
+const clipNote = $('vClipNote');
+let clipDirty = false;
+let clipOpen = false;
+
+function setClipNote(text) {
+  clipNote.textContent = text;
+}
+
+function openClipboard(open) {
+  clipOpen = open;
+  clipPanel.hidden = !open;
+  clipBtn.classList.toggle('active', open);
+  clipBtn.setAttribute('aria-pressed', String(open));
+  if (open) {
+    clipBtn.classList.remove('has-clip');
+    if (!clipDirty && client.clipboard) clipText.value = client.clipboard;
+    if (client.clipboard && !clipDirty) setClipNote('Text from the desktop clipboard. Press Copy to phone.');
+  } else {
+    stage.focus();
+  }
+}
+
+client.onClipboard = (text) => {
+  if (!clipOpen) clipBtn.classList.add('has-clip');
+  if (clipOpen && !clipDirty) {
+    clipText.value = text;
+    setClipNote(text ? 'Desktop clipboard updated. Press Copy to phone.' : 'Desktop clipboard is empty.');
+  }
+};
+
+clipBtn.addEventListener('click', () => openClipboard(!clipOpen));
+$('vClipCloseBtn').addEventListener('click', () => openClipboard(false));
+
+clipText.addEventListener('input', () => {
+  clipDirty = true;
+});
+
+async function copyToPhone() {
+  const text = clipText.value;
+  if (!text) {
+    setClipNote('There is no text to copy.');
+    return;
+  }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      setClipNote('Copied to the phone clipboard. Open the link in your browser.');
+      return;
+    }
+  } catch {
+    // Fall through to the selection copy below.
+  }
+  clipText.focus();
+  clipText.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  setClipNote(
+    ok
+      ? 'Copied to the phone clipboard.'
+      : 'Could not copy automatically. Long-press the text above and choose Copy.'
+  );
+}
+
+async function readPhoneClipboard() {
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error('Clipboard read is not available.');
+    const text = await navigator.clipboard.readText();
+    if (!text) {
+      setClipNote('The phone clipboard is empty.');
+      return;
+    }
+    clipText.value = text;
+    clipDirty = true;
+    setClipNote('Read from the phone clipboard. Press Send to desktop.');
+  } catch {
+    setClipNote('Cannot read the phone clipboard here. Long-press the text box, choose Paste, then press Send to desktop.');
+  }
+}
+
+function sendToDesktop() {
+  if (!client.ws || client.state !== 'ready') {
+    setClipNote('Connect to the VNC server before sending text.');
+    return;
+  }
+  client.sendClipboard(clipText.value);
+  clipDirty = false;
+  setClipNote('Sent to the desktop clipboard. Tap the screen and press Ctrl+V in Freebuff.');
+}
+
+$('vClipCopyBtn').addEventListener('click', copyToPhone);
+$('vClipPasteBtn').addEventListener('click', readPhoneClipboard);
+$('vClipSendBtn').addEventListener('click', sendToDesktop);
 
 // Start with Fit on.
 canvas.classList.add('fit');

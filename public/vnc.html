@@ -25,6 +25,7 @@
         <button class="vbtn" type="button" data-key="0xffff" title="Delete">Del</button>
       </div>
       <div class="vgroup">
+        <button class="vbtn" type="button" id="vClipBtn" aria-pressed="false" title="Copy text between the desktop and your phone">Clipboard</button>
         <button class="vbtn" type="button" id="vRightBtn" aria-pressed="false" title="Next click is a right click">Right-click</button>
         <button class="vbtn" type="button" id="vFitBtn" aria-pressed="true" title="Fit the screen to the window">Fit</button>
         <button class="vbtn" type="button" id="vReconnectBtn" title="Reconnect">Reconnect</button>
@@ -39,6 +40,19 @@
           <div class="voverlay-text" id="vOverlayText">Opening the VNC stream.</div>
           <button class="vbtn vbtn-primary" type="button" id="vRetryBtn" hidden>Reconnect</button>
         </div>
+      </div>
+    </div>
+    <div class="vclip" id="vClip" hidden>
+      <div class="vclip-head">
+        <div class="vclip-title">Clipboard</div>
+        <button class="vbtn" type="button" id="vClipCloseBtn">Close</button>
+      </div>
+      <p class="vclip-note" id="vClipNote">Copy text in Freebuff and it appears here. Then press Copy to phone.</p>
+      <textarea id="vClipText" class="vclip-text" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Desktop clipboard text appears here. Type or paste text here, then press Send to desktop."></textarea>
+      <div class="vclip-actions">
+        <button class="vbtn vbtn-primary" type="button" id="vClipCopyBtn">Copy to phone</button>
+        <button class="vbtn" type="button" id="vClipPasteBtn">Read phone clipboard</button>
+        <button class="vbtn" type="button" id="vClipSendBtn">Send to desktop</button>
       </div>
     </div>
     <div class="vhint">Click the screen so it receives keys and mouse input. Ctrl / Alt / Super stay pressed for one key.</div>

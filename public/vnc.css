@@ -177,6 +177,47 @@ html, body {
 .voverlay-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: #e8eef9; }
 .voverlay-text { font-size: 12.5px; color: var(--muted); line-height: 1.55; word-break: break-word; }
 
+.vbtn.has-clip { border-color: rgba(45, 211, 191, 0.55); color: #99f6e4; }
+
+.vclip {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 20;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line-2);
+  background: linear-gradient(180deg, #101a2d, #0a1120);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.95);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vclip-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vclip-title { font-size: 13.5px; font-weight: 700; color: #e8eef9; }
+.vclip-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); word-break: break-word; }
+.vclip-text {
+  width: 100%;
+  min-height: 86px;
+  max-height: 30vh;
+  resize: vertical;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line-2);
+  background: #050a14;
+  color: #e8eef9;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.vclip-text:focus { outline: none; border-color: rgba(109, 155, 255, 0.65); }
+.vclip-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
 .vhint {
   flex: none;
   padding: 5px 12px;

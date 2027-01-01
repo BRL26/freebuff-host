@@ -12,7 +12,7 @@ The app is reached through the **Freebuff Host** launcher icon. It opens the loc
 
 ## Install
 
-1. Download `freebuff-host-2.0.4.apk` from the [latest release](https://github.com/BRL26/freebuff-host/releases/latest).
+1. Download `freebuff-host-2.0.5.apk` from the [latest release](https://github.com/BRL26/freebuff-host/releases/latest).
 2. Open the file on an **arm64** phone (Android 8.0 / API 26 or newer). Allow "install unknown apps" for your file manager or browser if Android asks.
 3. Start **Freebuff Host**.
 4. Grant **All files access** (Android 11+) or storage permission (Android 8–10). The app keeps its data in `/storage/emulated/0/FreebuffHost` or any folder you pick, not in app data.
@@ -24,7 +24,7 @@ About 2 GB of free phone storage is needed: the unpacked Debian container, Node 
 1. The app unpacks the bundled Debian container and Node runtime from the APK (only the first time, and again after an app update that ships a newer container). A progress screen shows the status.
 2. The panel opens. Press **Check setup** (or run setup) to install the desktop tools (`Xvfb`, `x11vnc`, `dbus-x11`, `wget`, `ca-certificates`, Electron libraries) and Freebuff Desktop inside the container.
 3. Switch the **Host** on. Under it, **VNC** can be switched on or off separately.
-4. Open the **VNC** tab (or the viewer area) to see and control the Freebuff window. Touch and mouse, scrolling, Ctrl/Alt/Super, right-click, fit and reconnect are built into the viewer.
+4. Open the **VNC** tab (or the viewer area) to see and control the Freebuff window. Touch and mouse, scrolling, Ctrl/Alt/Super, right-click, fit, reconnect and a **Clipboard** panel are built into the viewer. Text copied in Freebuff (for example a sign-in link) appears in the Clipboard panel; press **Copy to phone** to put it on the phone clipboard. Text typed or pasted into the panel can be sent to the desktop clipboard (**Send to desktop**), then pasted in Freebuff with Ctrl+V.
 
 The panel's **Quit app** button stops Freebuff, the container and the local server cleanly. The Android notification also has a **Quit** action. Closing Freebuff Host from the recent apps list stops the host.
 
@@ -126,4 +126,4 @@ test/                          node:test suites and fake binaries
 - Freebuff runs with `--no-sandbox --disable-gpu --disable-dev-shm-usage` in a 1280x800 virtual display, matching the tutorial. Audio is not set up.
 - Setup and updates of Freebuff inside the container need internet access. The panel and VNC only listen on `127.0.0.1`.
 - The container rootfs comes from the Termux `proot-distro` Debian trixie arm64 build; proot/loader/libraries come from Termux packages; Node.js is the official linux-arm64 build. All are fetched and hash-checked by `scripts/fetch-android-assets.sh`.
-- Version 1.x of this project targeted Termux + proot-distro and was a Node/panel package only. Version 2.0.x is the self-contained Android app. Version 2.0.1 fixes setup stopping at the D-Bus package (the messagebus system user is now created before apt installs packages). Version 2.0.2 moves proot's link2symlink store inside the rootfs and binds it onto itself, so dpkg can upgrade `perl-base` and install Freebuff's packages. Version 2.0.3 starts `x11vnc` with `-noshm -nopw` so it does not crash on X11 shared memory inside proot (BadAccess on XShmAttach), and the VNC viewer now shows a clear error if the stream does not answer. Version 2.0.4 fixes the viewer handshake: after the RFB 3.8 SecurityResult it sends ClientInit (shared=1), which x11vnc waits for before sending the screen size (ServerInit).
+- Version 1.x of this project targeted Termux + proot-distro and was a Node/panel package only. Version 2.0.x is the self-contained Android app. Version 2.0.1 fixes setup stopping at the D-Bus package (the messagebus system user is now created before apt installs packages). Version 2.0.2 moves proot's link2symlink store inside the rootfs and binds it onto itself, so dpkg can upgrade `perl-base` and install Freebuff's packages. Version 2.0.3 starts `x11vnc` with `-noshm -nopw` so it does not crash on X11 shared memory inside proot (BadAccess on XShmAttach), and the VNC viewer now shows a clear error if the stream does not answer. Version 2.0.4 fixes the viewer handshake: after the RFB 3.8 SecurityResult it sends ClientInit (shared=1), which x11vnc waits for before sending the screen size (ServerInit). Version 2.0.5 adds clipboard sharing in the VNC viewer: it reads ServerCutText from the desktop (ServerCutText) and sends ClientCutText to the desktop, with a Clipboard panel to copy to the phone clipboard or send text from the phone.
