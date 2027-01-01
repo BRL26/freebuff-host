@@ -1,0 +1,25 @@
+{
+  "name": "freebuff-host",
+  "version": "1.0.0",
+  "description": "Light local control panel for Freebuff desktop on Android (Termux + Debian proot) or Linux. Host on/off, VNC on/off with a built-in viewer, live console and a command runner.",
+  "type": "module",
+  "main": "server.js",
+  "bin": {
+    "freebuff-host": "server.js"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "keywords": [
+    "freebuff",
+    "termux",
+    "proot",
+    "vnc",
+    "linux"
+  ]
+}

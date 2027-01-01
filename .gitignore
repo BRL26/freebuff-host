@@ -1,0 +1,7 @@
+# Local data folder pointer (machine specific)
+.data-dir.json
+
+# Runtime leftovers
+*.log
+node_modules/
+.DS_Store
