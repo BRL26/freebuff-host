@@ -126,7 +126,7 @@ final class Container {
         String[] dirs = {
                 "opt", "opt/node", "opt/node/bin", "opt/freebuff-host", "opt/freebuff-state",
                 "storage", "sdcard", "proc", "sys", "sys/fs", "sys/fs/selinux",
-                "sys/.empty", "tmp", "root", "dev", "etc/apt/apt.conf.d", "var/lib/dbus"
+                "sys/.empty", "tmp", "root", "dev", "etc/apt/apt.conf.d", "var/lib/dbus", ".l2s"
         };
         for (String dir : dirs) {
             mkdirs(new File(rootfs, dir));
@@ -232,7 +232,15 @@ final class Container {
         File loader = new File(filesDir, "proot/loader");
         File libDir = new File(filesDir, "proot/lib");
         File tmpDir = new File(filesDir, "proot/tmp");
-        File l2sDir = new File(filesDir, "proot/l2s");
+        // proot's --link2symlink store. It must live inside the rootfs and be
+        // bound to itself at the same path (see the bind below); the old
+        // proot/l2s location stays bound too so links made by 2.0.x keep working.
+        File legacyL2sDir = new File(filesDir, "proot/l2s");
+        File l2sDir = new File(rootfs, ".l2s");
+        if (!l2sDir.isDirectory()) {
+            //noinspection ResultOfMethodCallIgnored
+            l2sDir.mkdirs();
+        }
         File appDir = new File(filesDir, "app");
         File stateDir = new File(filesDir, "state");
         File nodeFile = new File(filesDir, "node/node");
@@ -261,6 +269,13 @@ final class Container {
         cmd.add("--bind=" + rootfs.getAbsolutePath() + "/sys/.sysctl_inotify_max_user_watches:/proc/sys/fs/inotify/max_user_watches");
         cmd.add("--bind=" + rootfs.getAbsolutePath() + "/sys/.empty:/sys/fs/selinux");
         cmd.add("--bind=" + rootfs.getAbsolutePath() + "/tmp:/dev/shm");
+        // Fake hard links are symlinks to an absolute host path under PROOT_L2S_DIR.
+        // The guest must see that directory at the very same path, or tools like
+        // dpkg fail ("error setting ownership of ... .dpkg-new: No such file or directory").
+        cmd.add("--bind=" + l2sDir.getAbsolutePath() + ":" + l2sDir.getAbsolutePath());
+        if (legacyL2sDir.isDirectory()) {
+            cmd.add("--bind=" + legacyL2sDir.getAbsolutePath() + ":" + legacyL2sDir.getAbsolutePath());
+        }
         cmd.add("--bind=" + appDir.getAbsolutePath() + ":/opt/freebuff-host");
         cmd.add("--bind=" + stateDir.getAbsolutePath() + ":/opt/freebuff-state");
         cmd.add("--bind=" + nodeFile.getAbsolutePath() + ":/opt/node/bin/node");

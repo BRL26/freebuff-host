@@ -65,7 +65,7 @@ public class HostService extends Service {
     private volatile Process process;
     private volatile AndroidBridge bridge;
     private volatile Thread startupThread;
-    private volatile String versionName = "2.0.1";
+    private volatile String versionName = "2.0.2";
 
     public static void start(Context context) {
         Intent intent = new Intent(context, HostService.class).setAction(ACTION_START);
